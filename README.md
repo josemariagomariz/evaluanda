@@ -11,11 +11,20 @@ Se usa desde el navegador, también en el móvil. Las notas de cada docente se g
 
 ## Así es por dentro
 
-| | |
-| **Notas.** Pones la nota y el resto se calcula solo<br>[![Rejilla de notas de una unidad](docs/capturas/notas.jpg)](docs/capturas/notas.jpg) | **Rúbricas.** Se evalúan a golpe de clic<br>[![Rúbrica de una exposición oral](docs/capturas/rubrica.jpg)](docs/capturas/rubrica.jpg) |
-| **Planificador.** Tu semana, de un vistazo<br>[![Planificador semanal con el horario](docs/capturas/planificador.jpg)](docs/capturas/planificador.jpg) | **Informes.** Uno por cada alumno o alumna<br>[![Informe individual](docs/capturas/informe.jpg)](docs/capturas/informe.jpg) |
-| **Plano de clase.** Sitios y equipos<br>[![Plano de clase con equipos](docs/capturas/plano.jpg)](docs/capturas/plano.jpg) | **Tema oscuro**<br>[![Rejilla de notas en tema oscuro](docs/capturas/tema-oscuro.jpg)](docs/capturas/tema-oscuro.jpg) |
-
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>Notas.</b> Pones la nota y el resto se calcula solo<br><a href="docs/capturas/notas.jpg"><img src="docs/capturas/notas.jpg" alt="Rejilla de notas de una unidad"></a></td>
+    <td width="50%" valign="top"><b>Rúbricas.</b> Se evalúan a golpe de clic<br><a href="docs/capturas/rubrica.jpg"><img src="docs/capturas/rubrica.jpg" alt="Rúbrica de una exposición oral"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Planificador.</b> Tu semana, de un vistazo<br><a href="docs/capturas/planificador.jpg"><img src="docs/capturas/planificador.jpg" alt="Planificador semanal con el horario"></a></td>
+    <td valign="top"><b>Informes.</b> Uno por cada alumno o alumna<br><a href="docs/capturas/informe.jpg"><img src="docs/capturas/informe.jpg" alt="Informe individual"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Plano de clase.</b> Sitios y equipos<br><a href="docs/capturas/plano.jpg"><img src="docs/capturas/plano.jpg" alt="Plano de clase con equipos"></a></td>
+    <td valign="top"><b>Tema oscuro</b><br><a href="docs/capturas/tema-oscuro.jpg"><img src="docs/capturas/tema-oscuro.jpg" alt="Rejilla de notas en tema oscuro"></a></td>
+  </tr>
+</table>
 <sub>Los nombres y las notas de las capturas son inventados. El botón «Enviar a Séneca» solo sirve en Andalucía.</sub>
 
 ## ¿Qué necesitas?
