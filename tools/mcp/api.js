@@ -334,7 +334,7 @@ var HERRAMIENTAS_ = (function () {
     peso: num('Peso en la nota (1 = normal; 0 = no cuenta)', 0), fecha: txt('AAAA-MM-DD ("" = sin fecha)'),
     carpetaId: txt('Carpeta de la unidad (de ver_unidad)'), color: txt('Color #rrggbb de la columna'),
     notaPorCriterio: bool('Nota distinta por criterio (con 2 o más criterios)'), rubricaId: txt('Rúbrica del banco (tipo rubrica)'),
-    criterioPorIndicador: ids('Tipo rubrica: un criterio por indicador, en su orden') };
+    criterioPorIndicador: ids('Tipo rubrica: uno por indicador, en su orden: su criterio o, si evalúa varios, sus códigos separados por "|" ("" = ninguno)') };
   var NIVELES = lista(obj({ etiqueta: txt('Nombre del nivel'), valor: num('Nota 0-10 del nivel') }, ['etiqueta', 'valor']),
     'La escala, de menos a más (mínimo 2)');
   var INDICADORES = lista(obj({ texto: txt('Qué se valora'), peso: num('Peso en % (por defecto, reparto igual que suma 100)', 0),
@@ -692,9 +692,12 @@ function actividadEntrada_(actual, c) {
   if (c.notaPorCriterio != null) p.desglose = !!c.notaPorCriterio;
   if (c.rubricaId != null) p.rubricaId = String(c.rubricaId);
   if (c.criterioPorIndicador != null) {
-    // Un criterio por indicador: los de la actividad son los distintos (como en la app).
-    p.rubMap = (Array.isArray(c.criterioPorIndicador) ? c.criterioPorIndicador : []).map(function (x) { return String(x || ''); });
-    if (c.criterios == null) p.criterios = codigos_(p.rubMap);
+    // Los criterios de cada indicador (varios con «|», o en lista); los de la actividad son
+    // los distintos (como en la app).
+    p.rubMap = (Array.isArray(c.criterioPorIndicador) ? c.criterioPorIndicador : []).map(function (x) {
+      return Rubricas.codsInd_(Array.isArray(x) ? x.join('|') : x).join('|');
+    });
+    if (c.criterios == null) p.criterios = Rubricas.codsMapa_(p.rubMap);
   }
   if (p.tipo === 'escala' || p.tipo === 'escalaInf' || p.tipo === 'escalaBRM' || p.tipo === 'check' || p.tipo === 'nota') {
     p.numItems = p.numItems || 0;

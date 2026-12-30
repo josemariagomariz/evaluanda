@@ -321,6 +321,10 @@
           <button type="button" class="seg-btn" data-modo="curso" onclick="App.agruparEval('curso')">Por curso</button>
           <button type="button" class="seg-btn" data-modo="grupo" onclick="App.agruparEval('grupo')">Por grupo</button>
         </div>
+        <div class="gx-seg" id="eval-densa" role="group" aria-label="Vista de las clases">
+          <button type="button" data-v="tarjetas" title="Tarjetas" aria-label="Tarjetas" aria-pressed="true" onclick="App.densidadEval('tarjetas')"><svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+          <button type="button" data-v="compacta" title="Compacta: una línea por clase" aria-label="Compacta" aria-pressed="false" onclick="App.densidadEval('compacta')"><svg class="svg-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button>
+        </div>
       </div>
       <!-- Sin .tarjetas: pintarEvaluaciones() crea una sección por curso/grupo. -->
       <div id="lista-evaluaciones"></div>

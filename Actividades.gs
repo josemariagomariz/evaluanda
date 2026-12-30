@@ -409,7 +409,7 @@ var Actividades = (function () {
     if (otraClase) {
       var adaptar = Evaluaciones.adaptadorCriterios_(ss, evalDest, true, evalOrigen && evalOrigen.curso), r = adaptar.lista(criterios);
       criterios = r.out; remapeados = r.remapeados; sinMapear = r.sinMapear;
-      rubMap = rubMap.map(function (cod) { return adaptar.uno(cod); });
+      rubMap = Rubricas.adaptarMapa_(rubMap, adaptar.uno);
     }
     var nueva = crear_(ss, unidadDestinoId, {
       nombre: nombre ? String(nombre) : textoNombreCelda_(f[2]), criterios: criterios,
@@ -468,7 +468,7 @@ var Actividades = (function () {
       if (adaptar) {
         var r = adaptar.lista(criterios);
         criterios = r.out; remapeados += r.remapeados; sinMapear += r.sinMapear;
-        rubMap = rubMap.map(function (cod) { return adaptar.uno(cod); });
+        rubMap = Rubricas.adaptarMapa_(rubMap, adaptar.uno);
       }
       return {
         nombre: a.nombre, criterios: criterios, numItems: a.numItems, tipo: a.tipo, desglose: a.desglose,

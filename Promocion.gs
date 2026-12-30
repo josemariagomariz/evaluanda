@@ -148,8 +148,8 @@ var Promocion = (function () {
               // indicador queda sin criterio en el nivel nuevo).
               var rubMap = a.rubMap || [];
               if (cambiaNivel && rubMap.length) {
-                rubMap = rubMap.map(function (cod) {
-                  return cod ? (remapearCriterios_([cod], dOrigen, dDestino, validos)[0] || '') : '';
+                rubMap = Rubricas.adaptarMapa_(rubMap, function (cod) {
+                  return remapearCriterios_([cod], dOrigen, dDestino, validos)[0] || '';
                 });
               }
               // Copia fiel de la estructura: se permite siempre quedar sin

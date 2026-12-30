@@ -432,7 +432,7 @@ var Unidades = (function () {
         criterios = r.out; remapeados += r.remapeados; sinMapear += r.sinMapear;
         // El mapa criterio↔indicador de la rúbrica es POSICIONAL: se adapta código
         // a código conservando cada posición.
-        if (rubMap.length) rubMap = rubMap.map(function (cod) { return adaptar.uno(cod); });
+        if (rubMap.length) rubMap = Rubricas.adaptarMapa_(rubMap, adaptar.uno);
       }
       return {
         nombre: a.nombre, criterios: criterios, numItems: a.numItems || 0,

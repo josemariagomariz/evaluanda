@@ -77,6 +77,7 @@ eval(bloque(cli, 'function nivelesDe_(a)'));
 eval(bloque(cli, 'function notaDeValor_(act, v)'));
 eval(bloque(cli, 'function rubMaxPts_(def)'));
 eval(bloque(cli, 'function notaRubrica_(def, picks, filtro)'));
+eval(bloque(cli, 'function codsInd_(e)'));
 
 // Servidor: escalas + puntuación reales de Resumen.gs.
 var srv = fs.readFileSync(path.join(RAIZ, 'Resumen.gs'), 'utf8');
@@ -85,6 +86,8 @@ eval(bloque(srv, 'function notaActividad_(items, rubricas, act, alId, cod)'));
 eval(bloque(srv, 'function rubMax_(def)'));
 eval(bloque(srv, 'function notaRub_(def, picks, filtro)'));
 eval(bloque(srv, 'function notaRubricaCrit_(def, act, picks, cod)'));
+// Rubricas.codsInd_ (criterios de un indicador, varios con «|») del servidor real.
+var Rubricas = { codsInd_: eval('(' + bloque(fs.readFileSync(path.join(RAIZ, 'Rubricas.gs'), 'utf8'), 'function codsInd_(e)') + ')') };
 
 var RUBRICA = {
   niveles: [{ etiqueta: 'Exc', valor: 4 }, { etiqueta: 'Bien', valor: 3 },
@@ -107,7 +110,7 @@ function notaCliente(a, v, cod) {
     if (v == null || typeof v !== 'object') return null;
     var mapa = a.rubMap || [];
     if (mapa.length) {
-      return notaRubrica_(RUBRICA, v, function (i) { return (mapa[i] || '') === cod; });
+      return notaRubrica_(RUBRICA, v, function (i) { return codsInd_(mapa[i]).indexOf(cod) >= 0; });
     }
     return notaRubrica_(RUBRICA, v, null);
   }
@@ -183,6 +186,11 @@ var actRM = { tipo: 'rubrica', rubricaId: 'r1', criterios: ['C1', 'C2'],
   rubMap: ['C1', 'C2', 'C1', 'C2'] };
 caso('rúbrica por indicador (C1: A+C)', actRM, { 0: 1, 1: 1, 2: 3, 3: 1 }, 'C1',
   (4 / 4 * 40 + 2 / 4 * 20) / 60 * 10);
+// Varios criterios por indicador («|»): A cuenta en C1 y en C2.
+var actRV = { tipo: 'rubrica', rubricaId: 'r1', criterios: ['C1', 'C2'], rubMap: ['C1|C2', 'C2', '', ' C1 '] };
+caso('rúbrica: indicador con dos criterios (C1: A+D)', actRV, { 0: 1, 1: 4, 2: 1, 3: 4 }, 'C1', (40 + 1 / 4 * 10) / 50 * 10);
+caso('rúbrica: indicador con dos criterios (C2: A+B)', actRV, { 0: 1, 1: 4, 2: 1, 3: 4 }, 'C2', (40 + 1 / 4 * 30) / 70 * 10);
+caso('rúbrica: indicador sin criterio no cuenta', actRV, { 2: 1 }, 'C1', null);
 caso('rúbrica por indicador (C2: B+D)', actRM, { 0: 1, 1: 1, 2: 3, 3: 1 }, 'C2', 10);
 
 // ════════════════════════════════════════════════════════════════════
@@ -724,7 +732,7 @@ console.log('8. Editor de sesión (modal vs. panel de Unidades)');
 var FUNCS_EDITOR = ['function firmaEditorSesion_(', 'function hayEditorSesion_(',
   'function guardarSesion_(', 'function descEditorValor_(', 'function sesTipoElegido_(',
   'function sesTipoCambiado(', 'function refrescarCriteriosSesion_(',
-  'function pintarCriteriosSesion_(', 'function ajustarAnchoNombresAsig_(',
+  'function pintarCriteriosSesion_(', 'function sesSeparar(',
   'function recargarCategorias_(', 'function horChkCambiada('];
 FUNCS_EDITOR.forEach(function (f) {
   var src = bloque(htm, f);

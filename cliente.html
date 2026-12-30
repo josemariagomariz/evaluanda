@@ -5181,7 +5181,11 @@ var App = (function () {
       t.style.display = hay ? '' : 'none';
       var h = t.previousElementSibling;
       if (h && h.classList.contains('seccion-curso')) h.style.display = hay ? '' : 'none';
-      var gr = t.closest('.pp-grupo'); if (gr) gr.style.display = hay ? '' : 'none';
+      var gr = t.closest('.pp-grupo, .cl-sec'); if (gr) gr.style.display = hay ? '' : 'none';
+      // Clases en estantería: la sección se estrecha a las tarjetas que quedan a la vista.
+      if (gr && hay && gr.classList.contains('cl-sec')) {
+        gr.style.setProperty('--n', [].filter.call(t.children, function (c) { return c.style.display !== 'none'; }).length);
+      }
     });
     var vacio = vis.querySelector('.filtro-vacio');
     if (q && !vistas && !filas) {
@@ -6874,6 +6878,23 @@ var App = (function () {
     pintarEvaluaciones();
   }
 
+  // Densidad de la vista de clases: tarjetas o compacta (una línea por clase). Se recuerda.
+  var evalDensa = (function () {
+    try { return localStorage.getItem('ea:evalDensa') === '1'; } catch (e) { return false; }
+  })();
+  function setDensaEval_() {
+    document.getElementById('vista-evaluaciones').classList.toggle('cl-compacta', evalDensa);
+    [].forEach.call(document.querySelectorAll('#eval-densa button'), function (b) {
+      b.setAttribute('aria-pressed', String((b.dataset.v === 'compacta') === evalDensa));
+    });
+  }
+  /** Cambia entre tarjetas y vista compacta (mismo contenido: no hace falta repintar). */
+  function densidadEval(v) {
+    evalDensa = v === 'compacta';
+    try { localStorage.setItem('ea:evalDensa', evalDensa ? '1' : ''); } catch (e) {}
+    setDensaEval_();
+  }
+
   /** Reparte las clases activas en secciones por curso o por grupo. */
   function agruparEvalActivas_(activas, modo) {
     var g = {}, orden = [];
@@ -6924,14 +6945,16 @@ var App = (function () {
     var foco = focoClases_(); // el reloj repinta al cambiar de sesión: el foco no se pierde
     var ag = agendaClases_(new Date());
     setToggleEval_();
+    setDensaEval_();
     pintarHoyClases_(ag, activas);
     document.getElementById('cl-barra').hidden = !activas.length && !archivadas.length;
     document.getElementById('cl-n').textContent = activas.length || '';
-    // Secciones por curso o por grupo (como Grupos); el arrastre reordena dentro de cada sección.
+    // Secciones por curso o por grupo (como Grupos), en estantería: las cortas comparten fila
+    // (--n: cuántas tarjetas lleva; el CSS le da ese ancho). El arrastre reordena dentro de cada una.
     var h = agruparEvalActivas_(activas, evalAgrupar).map(function (s) {
-      return '<h2 class="seccion-curso">' + esc(s.titulo) + '</h2>' +
+      return '<div class="cl-sec" style="--n:' + s.evals.length + '"><h2 class="seccion-curso">' + esc(s.titulo) + '</h2>' +
         '<div class="tarjetas tarjetas-clases">' +
-        s.evals.map(function (ev) { return tarjetaEval_(ev, false, ag); }).join('') + '</div>';
+        s.evals.map(function (ev) { return tarjetaEval_(ev, false, ag); }).join('') + '</div></div>';
     }).join('');
     if (!activas.length && archivadas.length) h += '<div class="vacio">No tienes clases a la vista (están archivadas).' +
       '<div><button type="button" class="btn primario" onclick="App.nuevaEvaluacion()">+ Nueva clase</button></div></div>';
@@ -7843,6 +7866,7 @@ var App = (function () {
     rayo:      '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
     lupa:      '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
     duplicar:  '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    separar:   '<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.83L3 3"/><path d="m15 9 6-6"/>',
     copiaraclase: '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="12" x2="15" y2="12"/><polyline points="12 9 15 12 12 15"/>',
     papelera:  '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     equis:     '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -10800,6 +10824,10 @@ var App = (function () {
     Object.keys(cambios.n || {}).forEach(function (al) {
       if (cambios.n[al] == null) delete pe.n[al]; else pe.n[al] = cambios.n[al];
     });
+    Object.keys(cambios.c || {}).forEach(function (al) {
+      var c = pe.c || (pe.c = {});
+      if (cambios.c[al]) c[al] = cambios.c[al]; else delete c[al];
+    });
     // Lo que esté en vuelo trae las notas de antes (ver cargarResumen_) y no se cachea.
     notasEvLoc_[evalId] = ne;
     resumenGenDe_[evalId] = (resumenGenDe_[evalId] || 0) + 1;
@@ -10865,7 +10893,34 @@ var App = (function () {
     return '<td class="num nev-td' + (man != null ? ' ' + claseNota(man) : '') + '"><input class="nev-in" data-al="' + esc(al.id) + '" ' +
       'inputmode="numeric" maxlength="3" autocomplete="off" value="' + (man != null ? man : '') + '" placeholder="' + (prop != null ? prop : '–') + '" ' +
       'aria-label="' + esc(PERIODOS_EV_[p].col + ' de ' + al.nombre) + '" onchange="App.notaEvCambiada(this)" onkeydown="App.notaEvTecla(event)">' +
-      puntoNotaEv_(R, p, al.id) + '</td>';
+      puntoNotaEv_(R, p, al.id) + comNotaEv_(R, p, al) + '</td>';
+  }
+  /** Comentario de la celda de la nota de evaluación (como en la rejilla): punto arriba a la izquierda. */
+  function comNotaEv_(R, p, al) {
+    var t = ((((R.notasEval || {})[p] || {}).c) || {})[al.id] || '';
+    return '<button type="button" class="cel-com nev-com' + (t ? ' has' : '') + '" data-al="' + esc(al.id) + '" tabindex="-1" ' +
+      'title="' + esc(t || 'Añadir comentario (Mayús+F2)') + '" aria-label="' + esc(t ? 'Comentario: ' + t : 'Añadir comentario') + '" ' +
+      'onclick="App.comentarioNotaEv(this.dataset.al)"></button>';
+  }
+  /** Editor del comentario de la nota de evaluación de un alumno/a (optimista, como el de la rejilla). */
+  function comentarioNotaEv(alId) {
+    var R = resumenData, p = R && periodoRes_(evalActual.evalId);
+    var al = p && R.alumnos.filter(function (a) { return a.id === alId; })[0];
+    if (!al) return;
+    var prev = ((((R.notasEval || {})[p] || {}).c) || {})[alId] || '';
+    abrirModal('Comentario',
+      '<p class="ayuda">' + esc(al.nombre + ' · ' + PERIODOS_EV_[p].col) + '</p>' +
+      '<textarea id="f-coment" rows="4" maxlength="500" aria-label="Comentario de la nota de evaluación" ' +
+      'placeholder="Una nota para esta celda…">' + esc(prev) + '</textarea>',
+      'Guardar', function () {
+        var t = (document.getElementById('f-coment').value || '').trim().slice(0, 500);
+        cerrarModal();
+        if (t === prev) return;
+        var c = {}; c[alId] = t;
+        guardarNotaEv_(p, { c: c });
+        var b = document.querySelector('#resumen-cont .nev-com[data-al="' + alId + '"]');
+        if (b) b.outerHTML = comNotaEv_(R, p, al);
+      });
   }
   /** Al escribir en la celda: entero 1-10 (vacío = vuelve a la propuesta). */
   function notaEvCambiada(inp) {
@@ -10893,6 +10948,7 @@ var App = (function () {
   }
   /** Intro o flechas ↑↓: a la celda de la fila de abajo/arriba (como una hoja de cálculo). */
   function notaEvTecla(e) {
+    if (e.key === 'F2' && e.shiftKey) { e.preventDefault(); return comentarioNotaEv(e.target.dataset.al); }
     var d = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
@@ -17327,14 +17383,13 @@ var App = (function () {
         var criterios = (esSinCrit || tipo === 'texto') ? [] : critsMarcados_();
         var rubricaId = tipo === 'rubrica' ? val('f-act-rubrica') : '';
         // Criterios de la rúbrica: global (lista marcada) o por indicador
-        // (un criterio por fila → rubMap; los criterios de la columna son los
-        // distintos no vacíos).
+        // (los de cada fila → rubMap; los criterios de la columna son los
+        // distintos).
         var rubMap = [];
         // Sin criterios no hay mapa criterio↔indicador: la rúbrica va global.
         if (!esSinCrit && tipo === 'rubrica' && rubActModoElegido_() === 'indicador') {
-          rubMap = [].map.call(document.querySelectorAll('#l-act-rub-ind .f-ind-crit'),
-            function (s) { return s.value || ''; });
-          criterios = rubMap.filter(function (c, i, a) { return c && a.indexOf(c) === i; });
+          rubMap = rubActMap_.slice();
+          criterios = codsMapa_(rubMap);
         }
         // Fecha opcional: solo si el check está activo y hay valor; si no, vacío.
         var fecha = (document.getElementById('f-act-fecha-on') || {}).checked
@@ -18291,7 +18346,7 @@ var App = (function () {
 
   var rubActSelId_ = ''; // rúbrica elegida en el editor de columna (para preseleccionar)
   var rubActDef_ = null; // definición completa de esa rúbrica (indicadores, niveles…)
-  var rubActMap_ = [];   // criterio por indicador (modo por indicador)
+  var rubActMap_ = [];   // criterios de cada indicador (modo por indicador; varios con «|», ver codsInd_)
   var rubActModo_ = 'global'; // 'global' | 'indicador'
 
   /** Puebla el <select> de rúbricas del editor (carga el banco si hace falta). */
@@ -18345,14 +18400,48 @@ var App = (function () {
     renderRubActCrit_();
   }
 
-  /** Opciones de criterio del área de la clase (para el modo por indicador). */
-  function opcionesCritArea_(sel) {
-    var cods = Object.keys(rejilla.criteriosInfo || {}).sort(cmpCodigo);
-    return '<option value="">— Criterio —</option>' + cods.map(function (cod) {
-      var c = infoCrit(cod);
-      return '<option value="' + esc(cod) + '"' + (cod === sel ? ' selected' : '') + '>' +
-        esc(cod) + ' · ' + esc(c.texto) + '</option>';
-    }).join('');
+  /** Criterios de un indicador en el mapa de la columna (espejo de Rubricas.codsInd_). */
+  function codsInd_(e) {
+    return String(e == null ? '' : e).split('|').map(function (c) { return c.trim(); }).filter(Boolean);
+  }
+  /** Criterios distintos de un mapa, en orden de aparición (espejo de Rubricas.codsMapa_). */
+  function codsMapa_(mapa) {
+    var out = [];
+    (mapa || []).forEach(function (e) { codsInd_(e).forEach(function (c) { if (out.indexOf(c) < 0) out.push(c); }); });
+    return out;
+  }
+
+  /** Fila de un indicador (modo por indicador): sus criterios en chips y un desplegable
+   *  para añadir otro (solo los del área que aún no tiene). */
+  function filaRubInd_(ind, i) {
+    var mios = codsInd_(rubActMap_[i]), nom = String(ind.texto || 'Indicador ' + (i + 1));
+    var resto = Object.keys(rejilla.criteriosInfo || {}).filter(function (c) { return mios.indexOf(c) < 0; }).sort(cmpCodigo);
+    return '<div class="rub-ind-fila" data-i="' + i + '"><span class="rub-ind-n" aria-hidden="true">' + (i + 1) + '</span>' +
+      '<div class="rub-ind-cuerpo"><span class="rub-ind-nom">' + esc(nom) + '</span>' +
+      '<div class="rub-ind-crits">' + mios.map(function (cod) {
+        return '<span class="rub-crit" title="' + esc(infoCrit(cod).texto || '') + '"><b>' + esc(cod) + '</b>' +
+          '<button type="button" aria-label="Quitar ' + esc(cod) + ' de «' + esc(nom) + '»" ' +
+          'data-c="' + esc(cod) + '" onclick="App.rubIndCrit(' + i + ',this.dataset.c,false)">' + svgUI('equis') + '</button></span>';
+      }).join('') +
+      (resto.length ? '<select class="rub-ind-add" aria-label="Añadir un criterio a «' + esc(nom) + '»" ' +
+        'onchange="App.rubIndCrit(' + i + ',this.value,true)"><option value="">' + (mios.length ? '+ Otro criterio' : '+ Criterio') + '</option>' +
+        resto.map(function (cod) {
+          return '<option value="' + esc(cod) + '">' + esc(cod) + ' · ' + esc(infoCrit(cod).texto) + '</option>';
+        }).join('') + '</select>' : '') +
+      '</div></div></div>';
+  }
+  /** Añade (o quita) un criterio de un indicador y repinta su fila, sin perder el foco. */
+  function rubIndCrit(i, cod, poner) {
+    if (!cod) return;
+    var l = codsInd_(rubActMap_[i]).filter(function (c) { return c !== cod; });
+    if (poner) l.push(cod);
+    rubActMap_[i] = l.join('|');
+    var fila = document.querySelector('#l-act-rub-ind .rub-ind-fila[data-i="' + i + '"]');
+    if (!fila) return;
+    fila.outerHTML = filaRubInd_(rubActDef_.indicadores[i], i);
+    var f = document.querySelector('#l-act-rub-ind .rub-ind-fila[data-i="' + i + '"]');
+    var bs = f ? f.querySelectorAll('.rub-crit button') : [], dest = f && (f.querySelector('.rub-ind-add') || bs[bs.length - 1]);
+    if (dest) dest.focus();
   }
 
   /** Pinta el bloque de criterios de la rúbrica según el modo elegido. */
@@ -18377,12 +18466,9 @@ var App = (function () {
     indCont.hidden = !esInd;
     if (!esInd) { indCont.innerHTML = ''; return; }
     if (!rubActDef_) { indCont.innerHTML = '<p class="ayuda">Cargando indicadores…</p>'; return; }
-    indCont.innerHTML = '<span class="etq">Criterio de cada indicador</span>' +
-      (rubActDef_.indicadores || []).map(function (ind, i) {
-        return '<div class="rub-ind-fila"><span class="rub-ind-nom">' + esc(ind.texto) + '</span>' +
-          '<select class="f-ind-crit" data-i="' + i + '">' +
-          opcionesCritArea_(rubActMap_[i] || '') + '</select></div>';
-      }).join('');
+    indCont.innerHTML = '<span class="etq">Criterios de cada indicador</span>' +
+      '<p class="ayuda">Un indicador puede evaluar varios criterios: su nivel cuenta en cada uno.</p>' +
+      (rubActDef_.indicadores || []).map(filaRubInd_).join('');
   }
 
   /** Al elegir una rúbrica, se carga su definición; el mapa por indicador se limpia. */
@@ -23225,7 +23311,7 @@ var App = (function () {
     if (!def || !picks || typeof picks !== 'object') return null;
     var mapa = act.rubMap || [];
     if (mapa.length) { // por indicador: solo los mapeados a ese criterio
-      return notaRubrica_(def, picks, function (i) { return (mapa[i] || '') === cod; });
+      return notaRubrica_(def, picks, function (i) { return codsInd_(mapa[i]).indexOf(cod) >= 0; });
     }
     return notaRubrica_(def, picks, null); // global: la nota alimenta todos sus criterios
   }
@@ -27445,7 +27531,7 @@ var App = (function () {
   var saturadoHasta_ = 0, SATURADO_MS_ = 5 * 60 * 1000;
   function saturado_() { return Date.now() < saturadoHasta_; }
   /** Escrituras del planificador que devuelven su revisión (Planner.gs, conRevPlanner). */
-  var PLAN_CON_REV_ = { editarSesion: 1, duplicarSesion: 1, eliminarSesion: 1, intercambiarSesiones: 1,
+  var PLAN_CON_REV_ = { editarSesion: 1, duplicarSesion: 1, separarSesion: 1, eliminarSesion: 1, intercambiarSesiones: 1,
     moverSesion: 1, desplazarSesion: 1, borrarCategoriaPlan: 1, fijarFechasSesiones: 1, marcarSesionNoDada: 1,
     fusionarPlanUnidad: 1 };
   /** Las que escriben sesiones sin devolver revisión (cuentan igual para planMut_). */
@@ -31070,10 +31156,13 @@ var App = (function () {
   function evalsProgramables_() {
     return (estado.evaluaciones || []).filter(esProgramable_);
   }
-  // Solo el nombre de la clase (el profe ya suele incluir el grupo en él, p. ej.
-  // "Lengua 3º B"): no repetimos el grupo detrás para no duplicarlo.
-  function etiquetaEval_(ev) {
-    return tituloEval(ev);
+  // El nombre de la clase (el profe suele incluir el grupo, p. ej. "Lengua 3º B"); el grupo
+  // solo se añade si otra clase visible se llama igual.
+  /** Nombre de la clase; `repes` ({nombre: 1} de los que se repiten entre las visibles, quien
+   *  da Inglés a todo el centro) le añade el grupo para distinguirlas. */
+  function etiquetaEval_(ev, repes) {
+    var t = tituloEval(ev);
+    return repes && repes[t] && ev.claseNombre && t !== ev.claseNombre ? t + ' · ' + ev.claseNombre : t;
   }
   /**
    * Las "clases" con las que trabaja el planificador: las clases (evaluaciones)
@@ -31081,10 +31170,22 @@ var App = (function () {
    * {id, etiqueta, color, horario, sinGrupo}.
    */
   function clasesPlanner_() {
-    return evalsProgramables_().map(clasePlannerDeEval_);
+    var evs = evalsProgramables_(), repes = repesPlanner_(evs);
+    return evs.map(function (ev) { return clasePlannerDeEval_(ev, repes); });
   }
-  function clasePlannerDeEval_(ev) {
-    return { id: ev.evalId, etiqueta: etiquetaEval_(ev), color: ev.color || '',
+  /** Nombres repetidos entre las clases del planificador (memorizado mientras no cambien). */
+  var repes_ = { k: null, m: {} };
+  function repesPlanner_(evs) {
+    var ts = (evs || evalsProgramables_()).map(tituloEval), k = ts.join('\u0001');
+    if (repes_.k !== k) {
+      var vistos = {}, m = {};
+      ts.forEach(function (t) { if (vistos[t]) m[t] = 1; vistos[t] = 1; });
+      repes_ = { k: k, m: m };
+    }
+    return repes_.m;
+  }
+  function clasePlannerDeEval_(ev, repes) {
+    return { id: ev.evalId, etiqueta: etiquetaEval_(ev, repes), color: ev.color || '',
       icono: ev.icono || '', horario: ev.horario || [], sinGrupo: !ev.claseId };
   }
   /** Icono de la clase, pequeño y en su color (identifica mejor que un punto). */
@@ -31102,7 +31203,7 @@ var App = (function () {
    *  montar la lista entera en cada llamada (se usa por cada tarjeta pintada). */
   function clasePlannerDe_(id) {
     var ev = evalDe_(id);
-    return (ev && esProgramable_(ev)) ? clasePlannerDeEval_(ev) : undefined;
+    return (ev && esProgramable_(ev)) ? clasePlannerDeEval_(ev, repesPlanner_()) : undefined;
   }
   function etiquetaClase_(id) {
     var c = clasePlannerDe_(id);
@@ -38328,6 +38429,34 @@ var App = (function () {
       function (err) { recargarSesionesTrasError_('No se pudo guardar: ' + err); });
   }
 
+  /**
+   * «Separar» una clase de la sesión compartida: esa clase se queda con su propia
+   * sesión (mismo contenido, su fecha y su estado) y se abre para editarla. Antes,
+   * lo escrito en el editor se guarda y se espera a que llegue: la copia lo lleva.
+   */
+  function sesSeparar(btn) {
+    var fila = btn.closest('.planner-asig-fila'), chk = fila && fila.querySelector('.planner-asig-chk');
+    var ctx = editorSesionCtx;
+    if (!ctx || !ctx.id || !chk) return;
+    var id = sesionIdReal_[ctx.id] || ctx.id, evalId = chk.dataset.eval, t0 = Date.now();
+    btn.disabled = true;
+    autoguardarSesion_();
+    (function cuandoGuardada() {
+      if (sesPend_[id]) {
+        if (Date.now() - t0 < 30000) return setTimeout(cuandoGuardada, 150);
+        btn.disabled = false;
+        return aviso('La sesión aún se está guardando. Prueba a separarla en un momento.');
+      }
+      llamarConFallo_('separarSesion', [id, evalId], function (r) {
+        actualizarSesionCache_(r.original); actualizarSesionCache_(r.nueva);
+        editorSesionCtx = null; // el editor de la original ya no guarda (su clase se ha ido)
+        if (ctx.enPanel) { sesUnidadSel = r.nueva.sesionId; pintarPlanner(); }
+        else { cerrarModal(); pintarPlanner(); editarSesionUI(r.nueva.sesionId); }
+        avisoOk(etiquetaClase_(evalId) + ' ya tiene su propia sesión: lo que cambies en ella no afecta a las demás.');
+      }, function (err) { btn.disabled = false; aviso('No se pudo separar: ' + err); });
+    })();
+  }
+
   /** HTML del formulario de sesión (reutilizado por el modal y el panel de PC). */
   function sesionFormHtml_(s) {
     var tipoActual = s.tipo || 'clase';
@@ -38340,6 +38469,8 @@ var App = (function () {
     (s.asignaciones || []).forEach(function (a) { asigDe[a.evalId] = a; });
     var pre = preseleccionEvals_(s);
     var guardada = s.sesionId && String(s.sesionId).indexOf('tmp_') !== 0;
+    // Compartida por varias clases (ya guardada): cada una puede separarse en su propia sesión.
+    var compartida = guardada && tipoActual === 'clase' && (s.asignaciones || []).length > 1;
     var filas = clasesPlanner_().map(function (c) {
       var a = asigDe[c.id];
       var nd = !!(a && a.estado === 'aplazada');
@@ -38354,13 +38485,16 @@ var App = (function () {
         '<label class="check planner-asig-nom"><input type="checkbox" class="planner-asig-chk" data-eval="' +
           c.id + '"' + (marcada ? ' checked' : '') +
           ' onchange="App.asigChkCambiada(this)"> ' + pico +
-          '<span class="planner-asig-nom-txt">' + esc(etiquetaClase_(c.id)) + '</span></label>' +
-        '<button type="button" class="planner-asig-obs-btn" title="Observaciones para este grupo" ' +
-          'onclick="App.asigObsToggle(this)">' + svgUI('lapiz') + '<span>obs.</span></button>' +
+          '<span class="planner-asig-nom-txt" title="' + esc(etiquetaClase_(c.id)) + '">' + esc(etiquetaClase_(c.id)) + '</span></label>' +
+        '<span class="planner-asig-acc"><button type="button" class="planner-asig-obs-btn" title="Observaciones para este grupo" ' +
+          'onclick="App.asigObsToggle(this)">' + svgUI('lapiz') + '<span>Obs.</span></button>' +
         // Ya guardada y con fecha en este grupo: «No se pudo dar» (la deja rayada en su sitio).
         (guardada && a && a.fecha ? '<button type="button" class="planner-asig-nd-btn" aria-pressed="' + nd + '" ' +
           'title="Márcala si no se pudo dar ese día (un evento imprevisto…): se queda en su sitio, rayada" ' +
           'onclick="App.sesNoDada(this)">' + svgUI('equis') + '<span>No se pudo dar</span></button>' : '') +
+        (compartida && a ? '<button type="button" class="planner-asig-sep-btn" ' +
+          'title="Separar: ' + esc(etiquetaClase_(c.id)) + ' tendrá su propia sesión y lo que cambies en ella no afectará a las demás" ' +
+          'onclick="App.sesSeparar(this)">' + svgUI('separar') + '<span>Separar</span></button>' : '') + '</span>' +
         '<input type="date" class="planner-asig-fecha" data-eval="' + c.id + '" value="' +
           esc(fecha) + '" title="Fecha para este grupo">' +
         '<input type="text" class="planner-asig-obs" data-eval="' + c.id + '" ' +
@@ -38406,6 +38540,8 @@ var App = (function () {
           ? '<button type="button" class="ses-card-acc" title="Adelantar o retrasar la sesión" ' +
             'onclick="App.sesMover(this)">⇄ Mover</button>' : '') +
         '<div class="ses-card-cuerpo">' + reprogHtml_(s) +
+          (compartida ? '<p class="ses-compartida">' + svgUI('enlace') + '<span>Compartida por <b>' + s.asignaciones.length +
+            ' clases</b>: lo que cambies cambia en todas.</span></p>' : '') +
           '<div class="planner-asigs">' + (filas ||
             '<div class="vacio">Aún no tienes clases: añádelas en «Horario de clases».</div>') + '</div>' +
         '</div>' +
@@ -38497,56 +38633,12 @@ var App = (function () {
         if (body) body.focus();
       }
     });
-    ajustarAnchoNombresAsig_();  // fechas alineadas: nombre = el de la clase más larga
     // Firma de partida: el autoguardado solo persiste si algo cambia respecto a esto.
     editorFirmaInicial = firmaEditorSesion_();
     // Y la FOTO de partida: al guardar se manda junto al cambio para que el
     // servidor sepa qué ha tocado este dispositivo y no pise lo que se haya
     // hecho entre medias en otro (el móvil y el ordenador a la vez).
     editorBase = payloadEditor_();
-  }
-
-  /**
-   * Da a la columna del nombre de clase el ancho del nombre MÁS LARGO, para que
-   * todas las fechas queden alineadas y no sobre aire. Con un mínimo (para que
-   * quepa un nombre corto) y un máximo (para no comerse la columna). En móvil la
-   * fila se apila, así que se deja el ancho flexible del CSS.
-   */
-  function ajustarAnchoNombresAsig_() {
-    if (esMovil()) return;
-    var noms = edTodos_('#ses-col-dcha .planner-asig-nom-txt');
-    if (!noms.length) return;
-    var maxCh = 0;
-    [].forEach.call(noms, function (n) { maxCh = Math.max(maxCh, (n.textContent || '').length); });
-    // ~7.8 px por carácter (14px) + checkbox, punto de color y separaciones (~46).
-    var w = Math.min(240, Math.max(96, Math.round(maxCh * 7.8) + 46));
-    // Y nunca más de lo que QUEPA en la fila: en el panel de Unidades la columna
-    // es estrecha y un nombre largo empujaba la fecha a una segunda línea. Se
-    // mide el hueco real que deja la fecha; si no llega ni al mínimo, el nombre
-    // pasa a flexible y se recorta con puntos suspensivos (como en el móvil).
-    // Siempre dentro del editor activo (edSel_/edTodos_), nunca en todo el
-    // documento: el panel de Unidades va antes que el modal en ui.html.
-    var fila = edSel_('#ses-col-dcha .planner-asig-fila');
-    var fecha = edSel_('#ses-col-dcha .planner-asig-fecha');
-    if (fila && fecha) {
-      var estilo = getComputedStyle(fila);
-      var hueco = fila.clientWidth - parseFloat(estilo.paddingLeft) - parseFloat(estilo.paddingRight) -
-        fecha.offsetWidth - 10;   // 10 = la separación entre nombre y fecha
-      if (hueco < 96) {
-        // Base = el hueco que queda de verdad, nunca 'auto': con flex-wrap la
-        // línea se parte según el tamaño de PARTIDA, así que un nombre largo
-        // tiraba la fecha abajo aunque después fuese a encogerse.
-        var base = Math.max(64, Math.floor(hueco));
-        [].forEach.call(edTodos_('#ses-col-dcha .planner-asig-nom'), function (l) {
-          l.style.flex = '1 1 ' + base + 'px'; l.style.width = 'auto';
-        });
-        return;
-      }
-      w = Math.min(w, Math.floor(hueco));
-    }
-    [].forEach.call(edTodos_('#ses-col-dcha .planner-asig-nom'), function (l) {
-      l.style.flex = '0 0 ' + w + 'px'; l.style.width = w + 'px';
-    });
   }
 
   /** Prepara el estado del editor para la sesión s (criterios marcados, id). */
@@ -39253,18 +39345,30 @@ var App = (function () {
     var def = fechaBaseDup_(id);
     // La ayuda de «mismas clases» solo aplica a una sesión de clase; una reunión,
     // evento o aviso no tiene clases (se programa en una sola fecha general).
-    var ayuda = (tipo === 'clase' ? 'La copia lleva las <b>mismas clases</b>. ' : '') +
-      'Sin fecha, queda sin programar.';
+    // Una sesión de clase elige a qué clases va la copia (las del original, marcadas;
+    // se puede llevar a otra). Es independiente: cambiarla no toca el original.
+    var mias = {};
+    (s && s.asignaciones || []).forEach(function (a) { if (a.evalId) mias[a.evalId] = 1; });
+    var clases = tipo === 'clase' ? clasesPlanner_() : [];
+    var ayuda = tipo === 'clase' ? 'La copia es <b>independiente</b>: lo que cambies en ella no afecta al original. ' +
+      'Sin clases, queda sin programar.' : 'Sin fecha, queda sin programar.';
     abrirModal('Duplicar ' + sustantivoTipo_(tipo),
       '<label>Fecha de la copia' +
         '<input id="dup-fecha" type="date" value="' + esc(def) + '"></label>' +
+      (clases.length ? '<fieldset class="dup-clases"><legend>Clases de la copia</legend>' + clases.map(function (c) {
+        return '<label class="dup-clase" style="--rc:' + (c.color || 'var(--acento)') + '"><input type="checkbox" value="' + esc(c.id) + '"' +
+          (mias[c.id] ? ' checked' : '') + '>' + icoClase_(c) + '<span>' + esc(c.etiqueta) + '</span></label>';
+      }).join('') + '</fieldset>' : '') +
       '<p class="ayuda">' + ayuda + '</p>',
       'Duplicar', function () {
         var fecha = val('dup-fecha');
+        var args = [id, fecha];
+        if (clases.length) args.push([].map.call(document.querySelectorAll('.dup-clases input:checked'), function (i) { return i.value; }));
         botonModalCargando('Duplicando…');
-        llamar('duplicarSesion', [id, fecha], function (r) {
+        llamar('duplicarSesion', args, function (r) {
           actualizarSesionCache_(r); cerrarModal(); pintarPlanner();
-          avisoOk(fecha ? 'Copia creada y programada.' : 'Copia creada (sin programar).');
+          var prog = (r.asignaciones || []).some(function (a) { return a.fecha; });
+          avisoOk(prog ? 'Copia creada y programada.' : 'Copia creada (sin programar).');
         });
       }, { sinFoco: true });
   }
@@ -41111,7 +41215,7 @@ var App = (function () {
     seqRellenar: seqRellenar, seqDescartar: seqDescartar, seqVacaciones: seqVacaciones, seqTecla: seqTecla,
     toggleSueltas: toggleSueltas, seqCerrarPanel: seqCerrarPanel, devolverFecha: devolverFecha, seqCrear: seqCrear, seqTitulo: seqTitulo, seqMenu: seqMenu, seqMenuUd: seqMenuUd, seqIrApilada: seqIrApilada, seqEditarTit: seqEditarTit, seqMover: seqMover, seqPrevMover: seqPrevMover, seqSinClase: seqSinClase, seqFestivo: seqFestivo, seqCaja: seqCaja, seqAplicar: seqAplicar, seqColocar: seqColocar,
     seqArrastrar: seqArrastrar, seqSobre: seqSobre, seqSoltar: seqSoltar, editarSesionDesde_: editarSesionDesde_,
-    duplicarSesionUI: duplicarSesionUI, eliminarSesionUI: eliminarSesionUI,
+    duplicarSesionUI: duplicarSesionUI, eliminarSesionUI: eliminarSesionUI, sesSeparar: sesSeparar,
     eliminarSesionDesdeEditor_: eliminarSesionDesdeEditor_,
     desplazarSesionUI: desplazarSesionUI, sesNoDada: sesNoDada,
     exportarPlanner: exportarPlanner, menuNuevoPlanner: menuNuevoPlanner, nuevaReunion: nuevaReunion, nuevaPlanUnidad: nuevaPlanUnidad,
@@ -41177,7 +41281,7 @@ var App = (function () {
     tareaCampo: tareaCampo, borrarTarea: borrarTarea, menuTarea: menuTarea, abrirTareas: abrirTareas,
     menuNotasCfg: menuNotasCfg, ponerNotasAbrir: ponerNotasAbrir, copiarDatoMcp: copiarDatoMcp, descargarApiMcp: descargarApiMcp,
     sesCardPlegar: sesCardPlegar, sesMover: sesMover, sesCritEditar: sesCritEditar, asigObsToggle: asigObsToggle,
-    notasPuntero: notasPuntero, notasFoco: notasFoco, agruparEval: agruparEval,
+    notasPuntero: notasPuntero, notasFoco: notasFoco, agruparEval: agruparEval, densidadEval: densidadEval,
     cargarDatosEjemplo: cargarDatosEjemplo,
     toggleSidebar: toggleSidebar, cerrarSidebar: cerrarSidebar, filtrar: filtrar,
     recargarSesion: recargarSesion,
@@ -41231,7 +41335,7 @@ var App = (function () {
     nuevoDiaAsistencia: nuevoDiaAsistencia, quitarDiaAsistencia: quitarDiaAsistencia,
     copiarAsistencia: copiarAsistencia, ponerAsistenciaVisible: ponerAsistenciaVisible,
     toggleMenuResumen: toggleMenuResumen, exportarResumen: exportarResumen,
-    elegirPeriodoRes: elegirPeriodoRes, notaEvCambiada: notaEvCambiada, notaEvTecla: notaEvTecla, fijarNotasEv: fijarNotasEv, avisoNotaEv: avisoNotaEv,
+    elegirPeriodoRes: elegirPeriodoRes, notaEvCambiada: notaEvCambiada, notaEvTecla: notaEvTecla, fijarNotasEv: fijarNotasEv, avisoNotaEv: avisoNotaEv, comentarioNotaEv: comentarioNotaEv,
     abrirInformeAlumno: abrirInformeAlumno, informeNav: informeNav,
     abrirMarcasAlumno: abrirMarcasAlumno, marcaElegirIco: marcaElegirIco,
     marcaDel: marcaDel, marcaAdd: marcaAdd,
@@ -41259,7 +41363,7 @@ var App = (function () {
     ciclarCheck: ciclarCheck, sumarContador: sumarContador, tipoActCambiado: tipoActCambiado,
     criterioCambiado: criterioCambiado,
     toggleBuscadorCrit: toggleBuscadorCrit, filtrarCriterios: filtrarCriterios, sabVista: sabVista, saberCambiado: saberCambiado, contenidoCambiado: contenidoCambiado,
-    rubricaActCambiada: rubricaActCambiada, rubActModoCambiado: rubActModoCambiado,
+    rubricaActCambiada: rubricaActCambiada, rubActModoCambiado: rubActModoCambiado, rubIndCrit: rubIndCrit,
     editarEscalaAct: editarEscalaAct,
     elegirEscalaAct: elegirEscalaAct, borrarEscalaAct: borrarEscalaAct, teclaRadios: teclaRadios, asaNivelEscala: asaNivelEscala, nuevoNivelEscala: nuevoNivelEscala,
     quitarNivelEscala: quitarNivelEscala, colorNivelEscala: colorNivelEscala, refrescarEditorEscala: refrescarEditorEscala,

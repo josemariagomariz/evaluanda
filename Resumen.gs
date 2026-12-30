@@ -551,7 +551,7 @@ var Resumen = (function () {
   }
   function notaRubricaCrit_(def, act, picks, cod) {
     var mapa = act.rubMap || [];
-    if (mapa.length) return notaRub_(def, picks, function (i) { return (mapa[i] || '') === cod; });
+    if (mapa.length) return notaRub_(def, picks, function (i) { return Rubricas.codsInd_(mapa[i]).indexOf(cod) >= 0; });
     return notaRub_(def, picks, null);
   }
 

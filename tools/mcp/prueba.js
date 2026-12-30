@@ -5,6 +5,7 @@
 //
 //   node tools/mcp/prueba.js        (lo lanza también tests/tests.js)
 'use strict';
+function codigosUnicos_(l) { return l.filter(function (c, i, a) { return a.indexOf(c) === i; }); }
 var fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
 var REPO = path.resolve(__dirname, '..', '..');
 var construir = require('./construir').construir;
@@ -105,6 +106,10 @@ module.exports = function probarApiMcp(ok) {
     { nombre: 'Exposición', tipo: 'rubrica', rubricaId: rub.rubricaId, criterioPorIndicador: [crits[0], crits[1] || crits[0]] },
     { nombre: 'Diario', tipo: 'texto' }] });
   ok(acts.length === 3 && acts[1].criterios.length > 0, 'MCP: crear_actividades (con rúbrica por indicador)');
+  var varios = bien('editar_actividad', { actividadId: acts[1].actividadId, cambios: { criterioPorIndicador: [[crits[0], crits[1] || crits[0]], ''] } });
+  ok(varios.criterioPorIndicador[0] === codigosUnicos_(crits.slice(0, 2)).join('|') &&
+    varios.criterioPorIndicador[1] === '' && varios.criterios.join() === codigosUnicos_(crits.slice(0, 2)).join(),
+    'MCP: un indicador con varios criterios');
   var ed = bien('editar_actividad', { actividadId: acts[0].actividadId, cambios: { peso: 2 } });
   ok(ed.peso === 2 && ed.numItems === 5 && ed.criterios.length === acts[0].criterios.length, 'MCP: editar_actividad funde');
   ok(/tipo/.test(api('editar_actividad', { actividadId: acts[0].actividadId, cambios: { tipo: 'nota' } }).error),

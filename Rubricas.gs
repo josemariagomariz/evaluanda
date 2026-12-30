@@ -6,8 +6,9 @@
  * Modelo de una rúbrica:
  *   - indicadores: [{ texto, peso, criterios:[] }]
  *       Las filas de la rúbrica. 'peso' pondera su aporte a la nota. El campo
- *       'criterios' de cada indicador queda RESERVADO para la futura asociación
- *       por indicador (hoy no se usa; se conserva para no volver a migrar).
+ *       'criterios' de cada indicador queda RESERVADO (no se usa): la asociación
+ *       por indicador es de cada columna (rubMap de _actividades, ver codsInd_),
+ *       porque la misma rúbrica sirve en áreas con criterios distintos.
  *   - niveles:     [{ etiqueta, valor }]
  *       La escala común (p. ej. Insuficiente=0 … Excelente=10).
  *   - criterios:   [codigo, …]
@@ -522,7 +523,29 @@ var Rubricas = (function () {
     return v;
   }
 
+  /**
+   * Criterios de un indicador en el mapa de una columna rúbrica (rubMap, posicional): un
+   * indicador puede evaluar varios criterios, que van en su posición separados por «|»
+   * ('' = ninguno). Así el mapa sigue siendo una lista de textos (v58).
+   */
+  function codsInd_(e) {
+    return String(e == null ? '' : e).split('|').map(function (c) { return c.trim(); }).filter(Boolean);
+  }
+  /** Adapta código a código un mapa (`uno`: código → su equivalente o ''), conservando cada posición. */
+  function adaptarMapa_(mapa, uno) {
+    return (mapa || []).map(function (e) {
+      return codsInd_(e).map(uno).filter(function (c, i, a) { return c && a.indexOf(c) === i; }).join('|');
+    });
+  }
+  /** Criterios distintos de un mapa, en orden de aparición (los de la columna). */
+  function codsMapa_(mapa) {
+    var out = [];
+    (mapa || []).forEach(function (e) { codsInd_(e).forEach(function (c) { if (out.indexOf(c) < 0) out.push(c); }); });
+    return out;
+  }
+
   return {
+    codsInd_: codsInd_, adaptarMapa_: adaptarMapa_, codsMapa_: codsMapa_,
     listar_: listar_, evaluados_: evaluados_, ordenSiguiente_: ordenSiguiente_, obtener_: obtener_, porIds_: porIds_,
     crear_: crear_, editar_: editar_, actividadesDe_: actividadesDe_, esReorden_: esReorden_,
     eliminar_: eliminar_, duplicar_: duplicar_, reordenar_: reordenar_, importar_: importar_,

@@ -178,7 +178,9 @@ var CONFIG = {
   // v56: pestaña _notasEval (nota de cada evaluación de Séneca por clase: un JSON por clase). Aditiva.
   // v57: columnas "acs" (ya en uso, sin cabecera) y "alumnado" en _evaluaciones: alumnado de
   //      la clase cuando es solo parte del grupo (JSON [alumnoId]; vacío = todo el grupo). Aditiva.
-  ESQUEMA_VERSION: 57,
+  // v58: "rubMap" de _actividades admite varios criterios por indicador, separados por «|»
+  //      en su posición (Rubricas.codsInd_). Cambia el sentido de la columna: MCP_COMPAT 2.
+  ESQUEMA_VERSION: 58,
   // Compatibilidad con la API del conector de IA (tools/mcp): súbelo (y también
   // ESQUEMA_VERSION, para que la app lo apunte en el cuaderno) con cualquier cambio
   // que una API ANTERIOR pudiera estropear al escribir: una columna que cambia de
@@ -186,7 +188,7 @@ var CONFIG = {
   // de antes tirarían (p. ej. las carpetas de _unidades), una hoja que se quita...
   // Las columnas nuevas al final NO lo necesitan. Con él más alto que el del código
   // descargado, la API para y pide el código nuevo (ver api.js esquemaCompatible_).
-  MCP_COMPAT: 1,
+  MCP_COMPAT: 2,
 
   // Correo de quien responde de esta instalación: sale en «Acerca de» si el contador de
   // uso está activo, y a esa cuenta se le enseñan ahí los tiempos de carga. Otra

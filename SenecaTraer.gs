@@ -644,7 +644,7 @@ var SenecaTraer = (function () {
    */
   function notasEval_(ss, cu, sync, evalId, alumnosIn, idDe, nueva) {
     if (!evalId) return 0;
-    var ya = NotasEval.leer_(ss, evalId), n = 0;
+    var ya = NotasEval.leer_(ss, evalId, true), n = 0;
     cu.evaluaciones.forEach(function (ev) {
       var per = periodo_(ev.nombre);
       if (!per) return;

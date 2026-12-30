@@ -152,7 +152,7 @@ function revPlanner() {
 function conRevPlanner(fn, args) {
   var FN = {
     editarSesion: editarSesion, duplicarSesion: duplicarSesion, eliminarSesion: eliminarSesion,
-    intercambiarSesiones: intercambiarSesiones, moverSesion: moverSesion, desplazarSesion: desplazarSesion,
+    separarSesion: separarSesion, intercambiarSesiones: intercambiarSesiones, moverSesion: moverSesion, desplazarSesion: desplazarSesion,
     borrarCategoriaPlan: borrarCategoriaPlan, fijarFechasSesiones: fijarFechasSesiones,
     marcarSesionNoDada: marcarSesionNoDada, fusionarPlanUnidad: fusionarPlanUnidad
   };
@@ -193,12 +193,29 @@ function eliminarSesion(sesionId) {
 /**
  * Duplica una sesión (mismo contenido, nuevo id). Con `fecha`, la copia hereda
  * las mismas clases del original programadas en esa fecha; sin ella, nace sin
- * asignaciones (para reprogramarla luego a mano).
+ * asignaciones (para reprogramarla luego a mano). `evalIds` (opcional, solo
+ * sesiones de clase): las clases de la copia, en vez de las del original (p. ej.
+ * llevarla a otra clase); sin fecha, quedan asignadas sin fecha.
  */
-function duplicarSesion(sesionId, fecha) {
+function duplicarSesion(sesionId, fecha, evalIds) {
   var ss = abrirCuaderno_();
   return conLockPlanner_(function () {
-    var r = Planner.duplicar_(ss, sesionId, fecha);
+    var r = Planner.duplicar_(ss, sesionId, fecha, evalIds);
+    Planner.tocar_();
+    return r;
+  });
+}
+
+/**
+ * Separa una clase de una sesión compartida por varias: esa clase pasa a tener
+ * su propia sesión (mismo contenido, su fecha y su estado) y la original sigue
+ * con las demás. Así se puede cambiar una sin tocar las otras. Devuelve
+ * { original, nueva }.
+ */
+function separarSesion(sesionId, evalId) {
+  var ss = abrirCuaderno_();
+  return conLockPlanner_(function () {
+    var r = Planner.separar_(ss, sesionId, evalId);
     Planner.tocar_();
     return r;
   });
@@ -927,14 +944,17 @@ var Planner = (function () {
     tocar_();
   }
 
-  function duplicar_(ss, sesionId, fecha) {
+  function duplicar_(ss, sesionId, fecha, evalIds) {
     var orig = obtener_(ss, sesionId);
     fecha = String(fecha || '').trim();
-    // Con fecha: la copia hereda las MISMAS clases del original, todas en esa
-    // fecha (estado «pendiente»), así queda programada al momento. Sin fecha:
-    // nace sin asignaciones (para reprogramarla luego a mano).
+    // Con fecha: la copia hereda las MISMAS clases del original (o las de
+    // `evalIds`), todas en esa fecha (estado «pendiente»), así queda programada
+    // al momento. Sin fecha: nace sin asignaciones (para reprogramarla luego a
+    // mano), salvo que se elijan sus clases: quedan en ellas, sin fecha.
     var asigns = [];
-    if (fecha) {
+    if (orig.tipo === 'clase' && Array.isArray(evalIds)) {
+      asigns = evalIds.map(function (id) { return { evalId: id, fecha: fecha, estado: 'pendiente' }; });
+    } else if (fecha) {
       if (orig.tipo === 'clase') {
         asigns = (orig.asignaciones || [])
           .filter(function (a) { return a && a.evalId; })
@@ -948,14 +968,47 @@ var Planner = (function () {
         asigns = [{ evalId: '', fecha: fecha, estado: 'pendiente', hora: g.hora || '', bloquea: !!g.bloquea }];
       }
     }
+    return copia_(ss, orig, orig.titulo + ' (copia)', asigns);
+  }
+
+  /** Sesión nueva con el contenido de `orig` (título y asignaciones dados). */
+  function copia_(ss, orig, titulo, asigns) {
     return crear_(ss, {
       // Las imágenes de Drive se COPIAN (cada sesión, dueña de las suyas): así
       // borrar la copia no manda a la papelera las imágenes del original.
-      titulo: orig.titulo + ' (copia)', descripcion: Imagenes.duplicarEnHtml_(orig.descripcion),
+      titulo: titulo, descripcion: Imagenes.duplicarEnHtml_(orig.descripcion),
       criterios: orig.criterios, asignaciones: asigns, tipo: orig.tipo, unidadId: orig.unidadId,
       paginas: orig.paginas, deberes: orig.deberes, categoria: orig.categoria, enlace: orig.enlace
       // El acta NO se duplica: es de esa reunión concreta.
     }, Cursos.activo_());
+  }
+
+  /**
+   * La clase `evalId` sale de la sesión compartida y se queda con una copia propia
+   * (su fecha, estado y observaciones). Primero se libera su hueco en la original:
+   * la copia ocupa el mismo, sin empujar a nadie.
+   */
+  function separar_(ss, sesionId, evalId) {
+    var orig = obtener_(ss, sesionId);
+    var asigs = orig.asignaciones || [];
+    var suya = asigs.filter(function (a) { return a.evalId === evalId; })[0];
+    if (orig.tipo !== 'clase' || !suya || asigs.length < 2) throw new Error('Esa clase no comparte esta sesión con otras.');
+    orig.asignaciones = asigs.filter(function (a) { return a !== suya; });
+    var sh = hoja_(ss), byId = {}; byId[sesionId] = orig;
+    escribirAsigs_(sh, byId, byId);
+    // La fecha que esa clase perdió (col. 16, «Devolver a su sitio») se va con ella.
+    var perd = orig.fechasPerdidas || [], suyas = perd.filter(function (p) { return p.evalId === evalId; });
+    if (suyas.length) {
+      orig.fechasPerdidas = perd.filter(function (p) { return p.evalId !== evalId; });
+      sh.getRange(Datos.filaDeId_(sh, sesionId), 16).setValue(orig.fechasPerdidas.length ? JSON.stringify(orig.fechasPerdidas) : '');
+    }
+    toque_.otras = false; // solo cambia la original, que vuelve en la respuesta
+    var nueva = copia_(ss, orig, orig.titulo, [suya]);
+    if (suyas.length) {
+      sh.getRange(Datos.filaDeId_(sh, nueva.sesionId), 16).setValue(JSON.stringify(suyas));
+      nueva.fechasPerdidas = suyas;
+    }
+    return { original: orig, nueva: nueva };
   }
 
   /**
@@ -2446,7 +2499,7 @@ var Planner = (function () {
     editar_: editar_, fundir_: fundir_, rev_: rev_, tocar_: tocar_,
     reiniciarToque_: reiniciarToque_, toque_: function () { return toque_; },
     eliminar_: eliminar_, purgarClases_: purgarClases_, reponerAsigs_: reponerAsigs_,
-    duplicar_: duplicar_, mover_: mover_, intercambiar_: intercambiar_,
+    duplicar_: duplicar_, separar_: separar_, mover_: mover_, intercambiar_: intercambiar_,
     desplazar_: desplazar_, fijarFechas_: fijarFechas_,
     crearActa_: crearActa_, desvincularActa_: desvincularActa_,
     etiquetaCategoria_: etiquetaCategoria_, horaValida_: horaValida_,

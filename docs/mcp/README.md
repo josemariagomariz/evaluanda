@@ -42,7 +42,7 @@ tu cuaderno en tu Drive
   a otra unidad y reordenarlas;
 - las **carpetas** de columnas: crearlas, cambiarlas y meter o sacar actividades;
 - tu **banco de rúbricas**: crearlas, editarlas, duplicarlas y asignarlas a una
-  actividad (también un criterio por indicador);
+  actividad (también por indicador: uno o varios criterios en cada uno);
 - los **criterios** de cada clase (con Mixto, ACS y tus criterios propios), los
   **saberes básicos** de unos criterios y la **cobertura**: qué criterios de la
   clase no recoge aún ninguna actividad.

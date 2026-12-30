@@ -1385,8 +1385,51 @@
   .cl-barra .cl-h { margin-right: auto; }
   .cl-barra .filtro-caja { width: 280px; height: 40px; border: 1px solid var(--borde-fuerte); border-radius: 999px; background: var(--surface); }
   .cl-barra .filtro-caja:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
-  #lista-evaluaciones > .seccion-curso:first-child { margin-top: 14px; }
   .tarjetas-clases { grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); }
+  /* Estantería: cada curso (o grupo) mide lo que sus tarjetas (--n) y los cortos comparten fila,
+     con las columnas alineadas entre filas. --cols: columnas que caben (tarjeta ≥ 258 px, o
+     ≥ 216 en compacta); --w: ancho de una columna. Quien da clase a todo el centro (una o dos
+     clases por curso) ve sus cursos juntos en vez de uno por fila. */
+  #lista-evaluaciones { container: clases / inline-size; display: flex; flex-wrap: wrap; align-items: flex-start;
+    column-gap: 16px; --g: 16px; margin-top: 4px; }
+  #lista-evaluaciones > :not(.cl-sec) { flex: 1 1 100%; }
+  .cl-sec { --cols: 1; --w: calc((100cqw - (var(--cols) - 1) * var(--g)) / var(--cols) - .1px);
+    width: calc(min(var(--n), var(--cols)) * (var(--w) + var(--g)) - var(--g)); max-width: 100%; min-width: 0; }
+  .cl-sec > .tarjetas-clases { gap: var(--g); grid-template-columns: repeat(auto-fill, minmax(min(var(--w), 100%), 1fr)); }
+  .cl-sec > .seccion-curso { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px;
+    white-space: nowrap; overflow: hidden; }
+  .cl-sec > .seccion-curso::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--borde); }
+  @container clases (min-width: 548px) { .cl-sec { --cols: 2; } }
+  @container clases (min-width: 822px) { .cl-sec { --cols: 3; } }
+  @container clases (min-width: 1096px) { .cl-sec { --cols: 4; } }
+  @container clases (min-width: 1370px) { .cl-sec { --cols: 5; } }
+  @container clases (min-width: 1644px) { .cl-sec { --cols: 6; } }
+  /* Compacta: una línea por clase (icono, área y grupo; cuándo toca, si hay horario). */
+  .cl-compacta #lista-evaluaciones { column-gap: 12px; --g: 12px; }
+  .cl-compacta .cl-sec > .seccion-curso { margin: 16px 0 8px; }
+  @container clases (min-width: 456px) { .cl-compacta .cl-sec { --cols: 2; } }
+  @container clases (min-width: 684px) { .cl-compacta .cl-sec { --cols: 3; } }
+  @container clases (min-width: 912px) { .cl-compacta .cl-sec { --cols: 4; } }
+  @container clases (min-width: 1140px) { .cl-compacta .cl-sec { --cols: 5; } }
+  @container clases (min-width: 1368px) { .cl-compacta .cl-sec { --cols: 6; } }
+  @container clases (min-width: 1596px) { .cl-compacta .cl-sec { --cols: 7; } }
+  .cl-compacta .bloque-archivados .tarjetas-clases { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); }
+  .cl-compacta .clase-card { flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 13px; }
+  .cl-compacta .cc-top { flex: 1 1 auto; align-items: center; gap: 10px; }
+  .cl-compacta .clase-card-ico { width: 34px; height: 34px; border-radius: 10px; }
+  .cl-compacta .clase-card-ico svg { width: 18px; height: 18px; }
+  .cl-compacta .clase-card-ico .ico-ini { font-size: 15px; }
+  .cl-compacta .cc-tit { padding-right: 0; }
+  .cl-compacta .cc-eti { font-size: 12px; }
+  .cl-compacta .cc-nom { font-size: 16.5px; letter-spacing: -.02em; -webkit-line-clamp: 1; }
+  .cl-compacta .cc-nom-area { font-size: 15.5px; }
+  .cl-compacta .cc-grip { top: -9px; right: -11px; }
+  .cl-compacta .cc-pie { flex: 0 0 auto; margin-top: 0; }
+  .cl-compacta .cc-pie-tx { align-items: flex-end; }
+  .cl-compacta .cc-cuando { font-size: 12.5px; }
+  .cl-compacta .cc-al, .cl-compacta .cc-sem { display: none; }
+  .cl-compacta .archivada .cc-al { display: block; }
+  .cl-compacta .cc-pie:not(:has(.cc-cuando, .btn-restaurar)) { display: none; }
 
   /* ---------- Móvil: barra fija «Ahora · clase · Entrar» ---------- */
   .cl-dock { display: none; }
@@ -1421,7 +1464,9 @@
     .cl-tl-b { min-height: 52px; }
     .cl-barra .filtro-hub { display: none; }
     .cl-barra .bus-campo { order: 3; }
-    .cl-barra .eval-toggle { order: 4; flex: 1 1 100%; }
+    .cl-barra .eval-toggle { order: 4; flex: 1 1 0; }
+    .cl-barra #eval-densa { order: 5; }
+    #eval-densa button { width: 44px; height: 36px; }
     .cl-barra .eval-toggle .seg-btn { flex: 1 1 0; padding: 7px 12px; }
     .cl-dock.fuera:not([hidden]) { display: flex; align-items: center; gap: 10px; position: fixed; z-index: 44;
       left: 10px; right: 10px; bottom: calc(86px + env(safe-area-inset-bottom, 0px));
@@ -2549,24 +2594,55 @@
   .ses-form .planner-asig-fila.activa { flex: 1 1 100%; }
   .ses-form .planner-asig-fila:not(.activa) { order: 1; padding: 2px 10px; gap: 0; border-radius: 999px;
     border: 1.5px solid color-mix(in srgb, var(--rc, var(--acento)) 55%, transparent); }
-  .ses-form .planner-asig-fila:not(.activa) .planner-asig-chk,
-  .ses-form .planner-asig-fila:not(.activa) .planner-asig-obs-btn { display: none; }
-  .ses-form .planner-asig-fila:not(.activa) .planner-asig-nom { flex: 0 0 auto !important; width: auto !important;
+  .ses-form .planner-asig-fila:not(.activa) .planner-asig-chk { display: none; }
+  .ses-form .planner-asig-fila:not(.activa) .planner-asig-nom { flex: 0 0 auto; width: auto;
     font-size: 13px; cursor: pointer; }
   .ses-form .planner-asig-fila:not(.activa) .planner-asig-nom::before { content: "＋"; margin-right: 2px; color: var(--rc-txt, var(--texto)); }
   .ses-form .planner-asig-fila:not(.activa) .planner-asig-nom-txt { overflow: visible; }
   /* Observaciones del grupo: tras un icono; a la vista solo si se abren o ya hay texto. */
-  .planner-asig-obs-btn { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; padding: 2px 4px;
-    border: 0; border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 12px; color: var(--texto-3); }
-  .planner-asig-obs-btn .svg-ico { width: 13px; height: 13px; }
-  .planner-asig-fila.con-obs .planner-asig-obs-btn { color: var(--rc-txt, var(--acento)); }
+  .planner-asig-obs-btn, .planner-asig-nd-btn, .planner-asig-sep-btn { display: inline-flex; align-items: center; cursor: pointer; font: inherit; }
   /* «No se pudo dar» del grupo: botón conmutado; la fila, rayada mientras lo esté. */
-  .planner-asig-nd-btn { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; padding: 2px 6px;
-    border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 12px;
-    color: var(--texto-3); }
-  .planner-asig-nd-btn .svg-ico { width: 12px; height: 12px; }
-  .planner-asig-nd-btn[aria-pressed="true"] { color: var(--g-baja-tx); background: var(--g-baja-bg); border-color: currentColor; font-weight: 600; }
-  .ses-form .planner-asig-fila:not(.activa) .planner-asig-nd-btn { display: none; }
+  /* Clase marcada en el editor (rejilla): nombre y fecha en una línea; debajo, sus acciones
+     (observaciones, «No se pudo dar», «Separar») juntas y discretas; y las observaciones. */
+  .ses-form .planner-asig-fila.activa { display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; gap: 4px 8px; padding: 7px 8px 6px 10px; }
+  .ses-form .planner-asig-fila.activa .planner-asig-nom { grid-row: 1; min-width: 0; font-weight: 600; }
+  /* El nombre entero (hasta dos líneas): lo que distingue las clases suele ir al final («· 3º B»). */
+  .ses-form .planner-asig-fila.activa .planner-asig-nom-txt { white-space: normal; line-height: 1.25; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .ses-form .planner-asig-fila.activa .planner-asig-fecha { grid-row: 1; grid-column: 2; }
+  .ses-form .planner-asig-fila.activa .planner-asig-acc { grid-row: 2; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px; margin-left: -6px; }
+  .ses-form .planner-asig-fila.activa .planner-asig-obs { grid-row: 3; grid-column: 1 / -1; margin-top: 2px; }
+  .ses-form .planner-asig-fila.activa :is(.planner-asig-obs-btn, .planner-asig-nd-btn, .planner-asig-sep-btn) {
+    height: 24px; padding: 0 8px; gap: 4px; border: 0; border-radius: 999px; font-size: 12px; font-weight: 550;
+    color: color-mix(in srgb, var(--rc-txt, var(--texto)) 60%, var(--texto-2)); background: none; white-space: nowrap; }
+  .ses-form .planner-asig-fila.activa :is(.planner-asig-obs-btn, .planner-asig-nd-btn, .planner-asig-sep-btn) .svg-ico { width: 12px; height: 12px; }
+  @media (hover: hover) {
+    .ses-form .planner-asig-fila.activa :is(.planner-asig-obs-btn, .planner-asig-nd-btn, .planner-asig-sep-btn):hover {
+      color: var(--texto); background: color-mix(in srgb, var(--rc, var(--acento)) 16%, transparent); }
+  }
+  .ses-form .planner-asig-fila.activa .planner-asig-nd-btn[aria-pressed="true"] { color: var(--g-baja-tx); background: var(--g-baja-bg); font-weight: 650; }
+  .ses-form .planner-asig-fila.activa.con-obs .planner-asig-obs-btn { color: var(--rc-txt, var(--acento)); }
+  .planner-asig-sep-btn:disabled { opacity: .5; cursor: progress; }
+  .ses-form .planner-asig-fila:not(.activa) .planner-asig-acc { display: none; }
+  .ses-compartida { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; padding: 6px 10px; border-radius: 9px;
+    font-size: 12px; line-height: 1.35; color: var(--texto-2); background: color-mix(in srgb, var(--acento) 7%, var(--surface)); }
+  .ses-compartida .svg-ico { flex: 0 0 auto; width: 13px; height: 13px; color: var(--acento-fuerte); }
+  .ses-compartida b { color: var(--texto); font-weight: 650; }
+  @media (pointer: coarse) {
+    .ses-form .planner-asig-fila.activa :is(.planner-asig-obs-btn, .planner-asig-nd-btn, .planner-asig-sep-btn) { height: 34px; }
+  }
+  /* Duplicar una sesión: a qué clases va la copia. */
+  .dup-clases { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 12px; padding: 0; border: 0; }
+  .dup-clases legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 600; color: var(--texto); }
+  .modal .dup-clase, .dup-clase { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 5px 12px 5px 8px; border-radius: 999px;
+    font-size: 13px; font-weight: 550; cursor: pointer; border: 1.5px solid var(--borde);
+    transition: border-color .12s, background .12s; }
+  .dup-clase input { position: absolute; opacity: 0; pointer-events: none; }
+  .dup-clase:has(input:checked) { border-color: var(--rc); background: color-mix(in srgb, var(--rc) 12%, var(--surface)); }
+  .dup-clase:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--acento-suave); }
+  .dup-clase:not(:has(input:checked)) .pl-clase-ico { opacity: .55; }
+  @media (pointer: coarse) { .dup-clase { min-height: 40px; } }
   .planner-asig-fila.activa.nodada { background: repeating-linear-gradient(135deg,
     color-mix(in srgb, var(--rc, var(--acento)) 16%, var(--surface)) 0 7px, var(--surface) 7px 14px); }
   .ses-form .planner-asig-fila.activa:not(.con-obs) .planner-asig-obs { display: none; }
@@ -4370,10 +4446,28 @@
     .rev-imp { width: 52px; height: 52px; padding: 0; justify-content: center; border-radius: 14px;
       border-color: var(--borde); background: var(--bg); box-shadow: none; }
   }
-  /* Criterio por indicador al crear una actividad de rúbrica. */
-  .rub-ind-fila { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-  .rub-ind-nom { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 600; color: var(--texto-2); }
-  .rub-ind-fila select { flex: 0 0 auto; max-width: 55%; }
+  /* Criterios por indicador al crear una actividad de rúbrica: el indicador y, debajo, sus
+     criterios en chips (✕ para quitar) y «+ Criterio» para añadir otro. */
+  .rub-ind-fila { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; }
+  .rub-ind-fila + .rub-ind-fila { border-top: 1px solid var(--borde); }
+  .rub-ind-n { flex: 0 0 auto; width: 24px; height: 24px; margin-top: 1px; border-radius: 8px; display: grid; place-items: center;
+    font-size: 12px; font-weight: 750; color: var(--acento-fuerte); background: var(--acento-suave); font-variant-numeric: tabular-nums; }
+  .rub-ind-cuerpo { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+  .rub-ind-nom { font-size: 13.5px; font-weight: 600; color: var(--texto); line-height: 1.35; overflow-wrap: anywhere; }
+  .rub-ind-crits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .rub-crit { display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 3px 0 10px; border-radius: 999px;
+    font-size: 12.5px; color: var(--acento-fuerte); background: var(--acento-suave);
+    border: 1px solid color-mix(in srgb, var(--acento) 30%, transparent); }
+  .rub-crit b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rub-crit button { width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: inherit; cursor: pointer; }
+  .rub-crit button .svg-ico { width: 12px; height: 12px; }
+  @media (hover: hover) { .rub-crit button:hover { background: color-mix(in srgb, var(--acento) 18%, transparent); } }
+  .modal select.rub-ind-add, .rub-ind-add { width: 13em; max-width: 100%; min-width: 0; height: 30px; margin: 0; padding: 0 28px 0 12px;
+    border-radius: 999px; border: 1px dashed var(--borde-fuerte); background-color: transparent; font-size: 12.5px; font-weight: 600;
+    color: var(--texto-2); cursor: pointer; }
+  .rub-ind-add:focus-visible { border-style: solid; border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); outline: none; }
+  @media (pointer: coarse) { .rub-crit, .modal select.rub-ind-add, .rub-ind-add { height: 36px; } .rub-crit button { width: 30px; height: 30px; } }
 
   /* ---------- Rejilla ---------- */
   /* contain: paint → al cambiar de ancho (plegar la barra) o animar carpetas, lo
@@ -5314,6 +5408,14 @@
     background: var(--g-baja-tx); cursor: help; }
   .nev-dif.rojo { background: var(--g-susp-tx); }
   .nev-dif::after { content: ''; position: absolute; inset: -8px; } /* zona táctil */
+  /* Comentario de la nota de evaluación: el punto de la rejilla, arriba a la izquierda (a la derecha va .nev-dif). */
+  .nev-com { left: 0; right: auto; }
+  .nev-com::before { left: 3px; right: auto; }
+  @media (hover: hover) {
+    tr:hover .nev-com { pointer-events: auto; }
+    tr:hover .nev-com::before { opacity: .4; }
+    tr:hover .nev-com.has::before { opacity: .85; }
+  }
   .nev-th-acc { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 3px; }
   .nev-fijar { padding: 1px 7px; border: 1px solid var(--acento); border-radius: 999px; background: var(--surface);
     color: var(--acento-fuerte); font: inherit; font-size: 10.5px; font-weight: 700; cursor: pointer; }
@@ -6813,10 +6915,7 @@
      en evento borraría sus clases y sus fechas. Se ve, pero no se pulsa. */
   .ses-tipo-opt.bloqueada { opacity: .4; cursor: not-allowed; }
   .ses-tipo-opt.bloqueada input { cursor: not-allowed; }
-  /* Fila clase + fecha + observaciones: en una sola línea que se reparte a lo
-     ancho; si no cabe (móvil), los campos bajan de línea sin partir el nombre. */
-  /* Clase + fecha + observaciones en una línea; si no caben (panel estrecho),
-     las observaciones bajan a la segunda. */
+  /* Fila de una clase (sin marcar, un chip; marcada, la rejilla de .ses-form .planner-asig-fila.activa). */
   .planner-asig-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;
     padding: 4px 8px; border-radius: 10px; }
   /* Cada clase con SU color: check y nombre teñidos; al marcarla, fondo pastel
@@ -6831,11 +6930,8 @@
   /* Sin marcar: no se muestran su fecha ni sus observaciones (aún no aplican). */
   .planner-asig-fila:not(.activa) .planner-asig-fecha,
   .planner-asig-fila:not(.activa) .planner-asig-obs { display: none; }
-  /* Nombre de la clase con ancho fijo para que fecha y observaciones alineen. */
-  /* El nombre CEDE (con elipsis) para que la fecha quepa en la misma línea:
-     con base 0 (y un mínimo para casilla e icono) la fila solo se parte si de
-     verdad no caben; con 80px de base, en columnas estrechas la fecha saltaba. */
-  .ses-form .planner-asig-nom { flex: 1 1 0; width: auto; min-width: 48px; margin: 0; display: flex;
+  /* Nombre de la clase (en la fila marcada, la rejilla de arriba lo coloca junto a la fecha). */
+  .ses-form .planner-asig-nom { min-width: 48px; margin: 0; display: flex;
     align-items: center; gap: 4px; line-height: 1.3; }
   .planner-asig-nom-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Reprogramar: Adelantar (izq) · Reprogramar (centro) · Retrasar (der). */
@@ -6858,10 +6954,9 @@
   .ses-reprog-etq { flex: 0 0 auto; display: inline-flex; align-items: center; padding: 0 12px;
     font-size: 13px; font-weight: 600; color: var(--texto-2); background: var(--bg);
     border: 1px solid var(--borde); border-radius: 8px; white-space: nowrap; }
-  /* Fecha con el ancho justo de dd/mm/aaaa; empujada a la derecha (margin-left
-     auto) para que su borde derecho coincida con el de las observaciones. */
+  /* Fecha con el ancho justo de dd/mm/aaaa (a la derecha del nombre, ver la fila marcada). */
   .ses-form .planner-asig-fecha { flex: 0 0 auto; width: 134px; max-width: 100%; box-sizing: border-box;
-    margin: 0 0 0 auto; height: 30px; padding: 0 8px; -webkit-appearance: none; appearance: none; overflow: hidden;
+    margin: 0; height: 30px; padding: 0 8px; -webkit-appearance: none; appearance: none; overflow: hidden;
     border: 1px solid var(--borde-fuerte); border-radius: 8px; font: inherit; font-size: 15px; }
   /* Observaciones siempre en su propia línea, a todo el ancho de la fila. */
   .ses-form .planner-asig-obs { flex: 1 1 100%; box-sizing: border-box; margin: 0;
@@ -8200,8 +8295,7 @@
        «Reprogramar» y «Retrasar ▶» quepan cada uno en una sola línea. */
     .ses-reprog-btn { padding: 8px; white-space: nowrap; }
     .ses-reprog-etq { padding: 0 8px; }
-    /* Fila de clase: el nombre cede (con elipsis) y la fecha, compacta, no baja
-       de línea. El picker de fecha en iOS es nativo (no hay teclado), así que
+    /* Fila de clase: la fecha, compacta, junto al nombre (que ocupa hasta dos líneas). El picker de fecha en iOS es nativo (no hay teclado), así que
        15px aquí no dispara el zoom automático. */
     .ses-form .planner-asig-fecha { width: 125px; font-size: 15px; padding: 0 6px; }
     .ses-form #ses-titulo { font-size: 20px; }
