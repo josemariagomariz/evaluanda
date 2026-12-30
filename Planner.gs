@@ -556,7 +556,7 @@ var Planner = (function () {
       id, limpio.titulo, limpio.descripcion, JSON.stringify(limpio.criterios),
       JSON.stringify(limpio.asignaciones), new Date().toISOString(), orden, limpio.tipo,
       limpio.unidadId, limpio.paginas, limpio.deberes, limpio.categoria, '', limpio.enlace,
-      cursoSesion_(limpio.tipo, cursoAcademico)
+      cursoSesion_(limpio.tipo, cursoAcademico), perdidasNorm_(limpio.tipo, payload.fechasPerdidas)
     ]));
     // Tantas sesiones por día y grupo como tramos de horario: si su día ya estaba
     // lleno, empuja las otras.
@@ -972,43 +972,49 @@ var Planner = (function () {
   }
 
   /** Sesión nueva con el contenido de `orig` (título y asignaciones dados). */
-  function copia_(ss, orig, titulo, asigns) {
+  /** Col. 16 de una sesión nueva: las fechas perdidas que trae (solo clases; [{evalId, fecha}]). */
+  function perdidasNorm_(tipo, l) {
+    l = tipo === 'clase' && Array.isArray(l) ? l.filter(function (p) { return p && p.evalId && fechaValida_(p.fecha); })
+      .map(function (p) { return { evalId: String(p.evalId), fecha: fechaValida_(p.fecha) }; }) : [];
+    return l.length ? JSON.stringify(l) : '';
+  }
+
+  /**
+   * Sesión nueva con el contenido de `orig` (título y asignaciones dados). Las imágenes de
+   * Drive se COPIAN (cada sesión, dueña de las suyas): así borrar la copia no manda a la
+   * papelera las del original. `desc`: la descripción con las imágenes ya copiadas, si se
+   * preparó antes; `perdidas`: las fechas perdidas que se lleva.
+   */
+  function copia_(ss, orig, titulo, asigns, desc, perdidas) {
     return crear_(ss, {
-      // Las imágenes de Drive se COPIAN (cada sesión, dueña de las suyas): así
-      // borrar la copia no manda a la papelera las imágenes del original.
-      titulo: titulo, descripcion: Imagenes.duplicarEnHtml_(orig.descripcion),
+      titulo: titulo, descripcion: desc != null ? desc : Imagenes.duplicarEnHtml_(orig.descripcion),
       criterios: orig.criterios, asignaciones: asigns, tipo: orig.tipo, unidadId: orig.unidadId,
-      paginas: orig.paginas, deberes: orig.deberes, categoria: orig.categoria, enlace: orig.enlace
+      paginas: orig.paginas, deberes: orig.deberes, categoria: orig.categoria, enlace: orig.enlace,
+      fechasPerdidas: perdidas
       // El acta NO se duplica: es de esa reunión concreta.
     }, Cursos.activo_());
   }
 
   /**
    * La clase `evalId` sale de la sesión compartida y se queda con una copia propia
-   * (su fecha, estado y observaciones). Primero se libera su hueco en la original:
-   * la copia ocupa el mismo, sin empujar a nadie.
+   * (su fecha, estado, observaciones y la fecha que perdió, «Devolver a su sitio»).
+   * Lo que puede fallar (copiar las imágenes) va ANTES de tocar la hoja; después se
+   * libera su hueco en la original y la copia ocupa el mismo, sin empujar a nadie.
    */
   function separar_(ss, sesionId, evalId) {
-    var orig = obtener_(ss, sesionId);
+    var sh = hoja_(ss), fila = Datos.filaDeId_(sh, sesionId), orig = obtener_(ss, sesionId, fila);
     var asigs = orig.asignaciones || [];
     var suya = asigs.filter(function (a) { return a.evalId === evalId; })[0];
     if (orig.tipo !== 'clase' || !suya || asigs.length < 2) throw new Error('Esa clase no comparte esta sesión con otras.');
-    orig.asignaciones = asigs.filter(function (a) { return a !== suya; });
-    var sh = hoja_(ss), byId = {}; byId[sesionId] = orig;
-    escribirAsigs_(sh, byId, byId);
-    // La fecha que esa clase perdió (col. 16, «Devolver a su sitio») se va con ella.
+    var desc = Imagenes.duplicarEnHtml_(orig.descripcion);
     var perd = orig.fechasPerdidas || [], suyas = perd.filter(function (p) { return p.evalId === evalId; });
+    orig.asignaciones = asigs.filter(function (a) { return a !== suya; });
+    sh.getRange(fila, 5).setValue(textoAsigs_(orig));
     if (suyas.length) {
       orig.fechasPerdidas = perd.filter(function (p) { return p.evalId !== evalId; });
-      sh.getRange(Datos.filaDeId_(sh, sesionId), 16).setValue(orig.fechasPerdidas.length ? JSON.stringify(orig.fechasPerdidas) : '');
+      sh.getRange(fila, 16).setValue(orig.fechasPerdidas.length ? JSON.stringify(orig.fechasPerdidas) : '');
     }
-    toque_.otras = false; // solo cambia la original, que vuelve en la respuesta
-    var nueva = copia_(ss, orig, orig.titulo, [suya]);
-    if (suyas.length) {
-      sh.getRange(Datos.filaDeId_(sh, nueva.sesionId), 16).setValue(JSON.stringify(suyas));
-      nueva.fechasPerdidas = suyas;
-    }
-    return { original: orig, nueva: nueva };
+    return { original: orig, nueva: copia_(ss, orig, orig.titulo, [suya], desc, suyas) };
   }
 
   /**

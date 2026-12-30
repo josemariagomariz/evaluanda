@@ -6952,7 +6952,7 @@ var App = (function () {
     // Secciones por curso o por grupo (como Grupos), en estantería: las cortas comparten fila
     // (--n: cuántas tarjetas lleva; el CSS le da ese ancho). El arrastre reordena dentro de cada una.
     var h = agruparEvalActivas_(activas, evalAgrupar).map(function (s) {
-      return '<div class="cl-sec" style="--n:' + s.evals.length + '"><h2 class="seccion-curso">' + esc(s.titulo) + '</h2>' +
+      return '<div class="cl-sec" style="--n:' + s.evals.length + '"><h2 class="seccion-curso"><span title="' + esc(s.titulo) + '">' + esc(s.titulo) + '</span></h2>' +
         '<div class="tarjetas tarjetas-clases">' +
         s.evals.map(function (ev) { return tarjetaEval_(ev, false, ag); }).join('') + '</div></div>';
     }).join('');
@@ -10892,14 +10892,15 @@ var App = (function () {
     var man = notaEvManual_(R, p, al.id), prop = propuestaEv_(R.final[al.id]);
     return '<td class="num nev-td' + (man != null ? ' ' + claseNota(man) : '') + '"><input class="nev-in" data-al="' + esc(al.id) + '" ' +
       'inputmode="numeric" maxlength="3" autocomplete="off" value="' + (man != null ? man : '') + '" placeholder="' + (prop != null ? prop : '–') + '" ' +
-      'aria-label="' + esc(PERIODOS_EV_[p].col + ' de ' + al.nombre) + '" onchange="App.notaEvCambiada(this)" onkeydown="App.notaEvTecla(event)">' +
+      'aria-label="' + esc(PERIODOS_EV_[p].col + ' de ' + al.nombre) + '" aria-describedby="nevc-' + esc(al.id) + '" aria-keyshortcuts="Shift+F2" ' +
+      'onchange="App.notaEvCambiada(this)" onkeydown="App.notaEvTecla(event)">' +
       puntoNotaEv_(R, p, al.id) + comNotaEv_(R, p, al) + '</td>';
   }
   /** Comentario de la celda de la nota de evaluación (como en la rejilla): punto arriba a la izquierda. */
   function comNotaEv_(R, p, al) {
     var t = ((((R.notasEval || {})[p] || {}).c) || {})[al.id] || '';
-    return '<button type="button" class="cel-com nev-com' + (t ? ' has' : '') + '" data-al="' + esc(al.id) + '" tabindex="-1" ' +
-      'title="' + esc(t || 'Añadir comentario (Mayús+F2)') + '" aria-label="' + esc(t ? 'Comentario: ' + t : 'Añadir comentario') + '" ' +
+    return '<button type="button" id="nevc-' + esc(al.id) + '" class="cel-com nev-com' + (t ? ' has' : '') + '" data-al="' + esc(al.id) + '" tabindex="-1" ' +
+      'title="' + esc(t || 'Añadir comentario (Mayús+F2)') + '" aria-label="' + esc(t ? 'Comentario: ' + t : 'Sin comentario (Mayús+F2 para añadirlo)') + '" ' +
       'onclick="App.comentarioNotaEv(this.dataset.al)"></button>';
   }
   /** Editor del comentario de la nota de evaluación de un alumno/a (optimista, como el de la rejilla). */
@@ -10908,19 +10909,13 @@ var App = (function () {
     var al = p && R.alumnos.filter(function (a) { return a.id === alId; })[0];
     if (!al) return;
     var prev = ((((R.notasEval || {})[p] || {}).c) || {})[alId] || '';
-    abrirModal('Comentario',
-      '<p class="ayuda">' + esc(al.nombre + ' · ' + PERIODOS_EV_[p].col) + '</p>' +
-      '<textarea id="f-coment" rows="4" maxlength="500" aria-label="Comentario de la nota de evaluación" ' +
-      'placeholder="Una nota para esta celda…">' + esc(prev) + '</textarea>',
-      'Guardar', function () {
-        var t = (document.getElementById('f-coment').value || '').trim().slice(0, 500);
-        cerrarModal();
-        if (t === prev) return;
-        var c = {}; c[alId] = t;
-        guardarNotaEv_(p, { c: c });
-        var b = document.querySelector('#resumen-cont .nev-com[data-al="' + alId + '"]');
-        if (b) b.outerHTML = comNotaEv_(R, p, al);
-      });
+    modalComentario_(al.nombre + ' · ' + PERIODOS_EV_[p].col, prev, function (t) {
+      if (t === prev) return;
+      var c = {}; c[alId] = t;
+      guardarNotaEv_(p, { c: c });
+      var b = document.querySelector('#resumen-cont .nev-com[data-al="' + alId + '"]');
+      if (b) b.outerHTML = comNotaEv_(R, p, al);
+    });
   }
   /** Al escribir en la celda: entero 1-10 (vacío = vuelve a la propuesta). */
   function notaEvCambiada(inp) {
@@ -11818,16 +11813,20 @@ var App = (function () {
       return aviso('Espera un momento: la columna se está guardando.');
     }
     var a = actDe(actId), al = alumnoRejilla_(alId);
-    var v = comentarioDe_(actId, alId);
+    modalComentario_((al ? al.nombre : '') + (a ? ' · ' + a.nombre : ''), comentarioDe_(actId, alId),
+      function (t) { guardarComentarioCelda_(actId, alId, t); });
+  }
+  /** Editor de un comentario de celda (rejilla y nota de evaluación): `guardar(texto)` al aceptar. */
+  function modalComentario_(ayuda, prev, guardar) {
     abrirModal('Comentario',
-      '<p class="ayuda">' + esc((al ? al.nombre : '') + (a ? ' · ' + a.nombre : '')) + '</p>' +
+      '<p class="ayuda">' + esc(ayuda) + '</p>' +
       '<textarea id="f-coment" rows="4" maxlength="500" aria-label="Comentario de la celda" ' +
-      'placeholder="Una nota para esta celda…">' + (v == null ? '' : esc(String(v))) + '</textarea>',
+      'placeholder="Una nota para esta celda…">' + (prev == null ? '' : esc(String(prev))) + '</textarea>',
       'Guardar',
       function () {
         var t = (document.getElementById('f-coment').value || '').trim().slice(0, 500);
-        guardarComentarioCelda_(actId, alId, t);
         cerrarModal();
+        guardar(t);
       });
   }
   /** Guarda el comentario (optimista: aplica, refresca el punto y persiste). */
@@ -18423,12 +18422,18 @@ var App = (function () {
           '<button type="button" aria-label="Quitar ' + esc(cod) + ' de «' + esc(nom) + '»" ' +
           'data-c="' + esc(cod) + '" onclick="App.rubIndCrit(' + i + ',this.dataset.c,false)">' + svgUI('equis') + '</button></span>';
       }).join('') +
+      // Con el teclado, las flechas solo recorren la lista: se añade con Intro (o al salir).
       (resto.length ? '<select class="rub-ind-add" aria-label="Añadir un criterio a «' + esc(nom) + '»" ' +
-        'onchange="App.rubIndCrit(' + i + ',this.value,true)"><option value="">' + (mios.length ? '+ Otro criterio' : '+ Criterio') + '</option>' +
+        'onkeydown="App.rubIndTecla(event,' + i + ')" onblur="if(this.dataset.t)App.rubIndCrit(' + i + ',this.value,true)" ' +
+        'onchange="if(!this.dataset.t)App.rubIndCrit(' + i + ',this.value,true)"><option value="">' + (mios.length ? '+ Otro criterio' : '+ Criterio') + '</option>' +
         resto.map(function (cod) {
           return '<option value="' + esc(cod) + '">' + esc(cod) + ' · ' + esc(infoCrit(cod).texto) + '</option>';
         }).join('') + '</select>' : '') +
       '</div></div></div>';
+  }
+  function rubIndTecla(e, i) {
+    if (e.key === 'Enter') { e.preventDefault(); delete e.target.dataset.t; return rubIndCrit(i, e.target.value, true); }
+    if (/^Arrow|^Page|^Home$|^End$/.test(e.key) || e.key.length === 1) e.target.dataset.t = '1';
   }
   /** Añade (o quita) un criterio de un indicador y repinta su fila, sin perder el foco. */
   function rubIndCrit(i, cod, poner) {
@@ -31173,16 +31178,17 @@ var App = (function () {
     var evs = evalsProgramables_(), repes = repesPlanner_(evs);
     return evs.map(function (ev) { return clasePlannerDeEval_(ev, repes); });
   }
-  /** Nombres repetidos entre las clases del planificador (memorizado mientras no cambien). */
-  var repes_ = { k: null, m: {} };
+  /** Nombres repetidos entre las clases del planificador. Se calcula una vez por pintado (se
+   *  olvida al acabar la tarea en curso), así un renombre o un archivado se ven al momento. */
+  var repes_ = null;
   function repesPlanner_(evs) {
-    var ts = (evs || evalsProgramables_()).map(tituloEval), k = ts.join('\u0001');
-    if (repes_.k !== k) {
-      var vistos = {}, m = {};
-      ts.forEach(function (t) { if (vistos[t]) m[t] = 1; vistos[t] = 1; });
-      repes_ = { k: k, m: m };
+    if (!repes_) {
+      var vistos = {};
+      repes_ = {};
+      (evs || evalsProgramables_()).forEach(function (e) { var t = tituloEval(e); if (vistos[t]) repes_[t] = 1; vistos[t] = 1; });
+      setTimeout(function () { repes_ = null; }, 0);
     }
-    return repes_.m;
+    return repes_;
   }
   function clasePlannerDeEval_(ev, repes) {
     return { id: ev.evalId, etiqueta: etiquetaEval_(ev, repes), color: ev.color || '',
@@ -38449,6 +38455,8 @@ var App = (function () {
       }
       llamarConFallo_('separarSesion', [id, evalId], function (r) {
         actualizarSesionCache_(r.original); actualizarSesionCache_(r.nueva);
+        // Entre tanto pudo abrirse otra cosa: solo se toca el editor si sigue siendo el de esta sesión.
+        if (!editorCoincide_(id)) return pintarPlanner();
         editorSesionCtx = null; // el editor de la original ya no guarda (su clase se ha ido)
         if (ctx.enPanel) { sesUnidadSel = r.nueva.sesionId; pintarPlanner(); }
         else { cerrarModal(); pintarPlanner(); editarSesionUI(r.nueva.sesionId); }
@@ -38470,8 +38478,10 @@ var App = (function () {
     var pre = preseleccionEvals_(s);
     var guardada = s.sesionId && String(s.sesionId).indexOf('tmp_') !== 0;
     // Compartida por varias clases (ya guardada): cada una puede separarse en su propia sesión.
-    var compartida = guardada && tipoActual === 'clase' && (s.asignaciones || []).length > 1;
-    var filas = clasesPlanner_().map(function (c) {
+    var clases = clasesPlanner_();
+    var nComp = (s.asignaciones || []).filter(function (a) { return clases.some(function (c) { return c.id === a.evalId; }); }).length;
+    var compartida = guardada && tipoActual === 'clase' && nComp > 1;
+    var filas = clases.map(function (c) {
       var a = asigDe[c.id];
       var nd = !!(a && a.estado === 'aplazada');
       var marcada = a || pre[c.id];
@@ -38540,7 +38550,7 @@ var App = (function () {
           ? '<button type="button" class="ses-card-acc" title="Adelantar o retrasar la sesión" ' +
             'onclick="App.sesMover(this)">⇄ Mover</button>' : '') +
         '<div class="ses-card-cuerpo">' + reprogHtml_(s) +
-          (compartida ? '<p class="ses-compartida">' + svgUI('enlace') + '<span>Compartida por <b>' + s.asignaciones.length +
+          (compartida ? '<p class="ses-compartida">' + svgUI('enlace') + '<span>Compartida por <b>' + nComp +
             ' clases</b>: lo que cambies cambia en todas.</span></p>' : '') +
           '<div class="planner-asigs">' + (filas ||
             '<div class="vacio">Aún no tienes clases: añádelas en «Horario de clases».</div>') + '</div>' +
@@ -39334,24 +39344,24 @@ var App = (function () {
     sesionesCache.push(s);
   }
 
-  /** Duplica una sesión preguntando la fecha (la copia hereda las mismas clases,
-   *  programadas en esa fecha). Si hay un editor abierto, autoguarda antes para
-   *  que la copia refleje lo que se ve. */
+  /** Duplica una sesión preguntando la fecha y (si es de clase) sus clases. Si hay un
+   *  editor abierto, autoguarda antes para que la copia refleje lo que se ve. */
   function duplicarSesionUI(id) {
     id = sesionIdReal_[id] || id;
     if (edEl_('ses-titulo')) { autoguardarSesion_(); editorSesionCtx = null; } // guarda lo abierto
     var s = (sesionesCache || []).filter(function (x) { return x.sesionId === id; })[0];
     var tipo = (s && s.tipo) || 'clase';
     var def = fechaBaseDup_(id);
-    // La ayuda de «mismas clases» solo aplica a una sesión de clase; una reunión,
-    // evento o aviso no tiene clases (se programa en una sola fecha general).
     // Una sesión de clase elige a qué clases va la copia (las del original, marcadas;
-    // se puede llevar a otra). Es independiente: cambiarla no toca el original.
+    // se puede llevar a otra). Es independiente: cambiarla no toca el original. Una
+    // reunión, evento o aviso no tiene clases (se programa en una sola fecha general).
     var mias = {};
     (s && s.asignaciones || []).forEach(function (a) { if (a.evalId) mias[a.evalId] = 1; });
     var clases = tipo === 'clase' ? clasesPlanner_() : [];
-    var ayuda = tipo === 'clase' ? 'La copia es <b>independiente</b>: lo que cambies en ella no afecta al original. ' +
-      'Sin clases, queda sin programar.' : 'Sin fecha, queda sin programar.';
+    // Las del original que no se ofrecen (archivadas, de otro curso) siguen en la copia, como antes.
+    var ocultas = Object.keys(mias).filter(function (e) { return !clases.some(function (c) { return c.id === e; }); });
+    var ayuda = (tipo === 'clase' ? 'La copia es <b>independiente</b>: lo que cambies en ella no afecta al original. ' +
+      'Sin fecha o sin clases' : 'Sin fecha') + ', queda sin programar.';
     abrirModal('Duplicar ' + sustantivoTipo_(tipo),
       '<label>Fecha de la copia' +
         '<input id="dup-fecha" type="date" value="' + esc(def) + '"></label>' +
@@ -39363,7 +39373,7 @@ var App = (function () {
       'Duplicar', function () {
         var fecha = val('dup-fecha');
         var args = [id, fecha];
-        if (clases.length) args.push([].map.call(document.querySelectorAll('.dup-clases input:checked'), function (i) { return i.value; }));
+        if (clases.length) args.push(ocultas.concat([].map.call(document.querySelectorAll('.dup-clases input:checked'), function (i) { return i.value; })));
         botonModalCargando('Duplicando…');
         llamar('duplicarSesion', args, function (r) {
           actualizarSesionCache_(r); cerrarModal(); pintarPlanner();
@@ -41363,7 +41373,7 @@ var App = (function () {
     ciclarCheck: ciclarCheck, sumarContador: sumarContador, tipoActCambiado: tipoActCambiado,
     criterioCambiado: criterioCambiado,
     toggleBuscadorCrit: toggleBuscadorCrit, filtrarCriterios: filtrarCriterios, sabVista: sabVista, saberCambiado: saberCambiado, contenidoCambiado: contenidoCambiado,
-    rubricaActCambiada: rubricaActCambiada, rubActModoCambiado: rubActModoCambiado, rubIndCrit: rubIndCrit,
+    rubricaActCambiada: rubricaActCambiada, rubActModoCambiado: rubActModoCambiado, rubIndCrit: rubIndCrit, rubIndTecla: rubIndTecla,
     editarEscalaAct: editarEscalaAct,
     elegirEscalaAct: elegirEscalaAct, borrarEscalaAct: borrarEscalaAct, teclaRadios: teclaRadios, asaNivelEscala: asaNivelEscala, nuevoNivelEscala: nuevoNivelEscala,
     quitarNivelEscala: quitarNivelEscala, colorNivelEscala: colorNivelEscala, refrescarEditorEscala: refrescarEditorEscala,

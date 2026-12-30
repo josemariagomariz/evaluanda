@@ -1396,8 +1396,8 @@
   .cl-sec { --cols: 1; --w: calc((100cqw - (var(--cols) - 1) * var(--g)) / var(--cols) - .1px);
     width: calc(min(var(--n), var(--cols)) * (var(--w) + var(--g)) - var(--g)); max-width: 100%; min-width: 0; }
   .cl-sec > .tarjetas-clases { gap: var(--g); grid-template-columns: repeat(auto-fill, minmax(min(var(--w), 100%), 1fr)); }
-  .cl-sec > .seccion-curso { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px;
-    white-space: nowrap; overflow: hidden; }
+  .cl-sec > .seccion-curso { display: flex; align-items: center; gap: 10px; margin: 22px 0 10px; }
+  .cl-sec > .seccion-curso > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cl-sec > .seccion-curso::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--borde); }
   @container clases (min-width: 548px) { .cl-sec { --cols: 2; } }
   @container clases (min-width: 822px) { .cl-sec { --cols: 3; } }
@@ -1428,8 +1428,8 @@
   .cl-compacta .cc-pie-tx { align-items: flex-end; }
   .cl-compacta .cc-cuando { font-size: 12.5px; }
   .cl-compacta .cc-al, .cl-compacta .cc-sem { display: none; }
-  .cl-compacta .archivada .cc-al { display: block; }
-  .cl-compacta .cc-pie:not(:has(.cc-cuando, .btn-restaurar)) { display: none; }
+  .cl-compacta :is(.archivada .cc-al, .cc-al.cc-sin-grupo) { display: block; }
+  .cl-compacta .cc-pie:not(:has(.cc-cuando, .btn-restaurar, .cc-sin-grupo)) { display: none; }
 
   /* ---------- Móvil: barra fija «Ahora · clase · Entrar» ---------- */
   .cl-dock { display: none; }
@@ -5409,12 +5409,12 @@
   .nev-dif.rojo { background: var(--g-susp-tx); }
   .nev-dif::after { content: ''; position: absolute; inset: -8px; } /* zona táctil */
   /* Comentario de la nota de evaluación: el punto de la rejilla, arriba a la izquierda (a la derecha va .nev-dif). */
-  .nev-com { left: 0; right: auto; }
-  .nev-com::before { left: 3px; right: auto; }
+  td.nev-td .nev-com { left: 0; right: auto; }
+  td.nev-td .nev-com::before { left: 3px; right: auto; }
   @media (hover: hover) {
-    tr:hover .nev-com { pointer-events: auto; }
-    tr:hover .nev-com::before { opacity: .4; }
-    tr:hover .nev-com.has::before { opacity: .85; }
+    td.nev-td:hover .nev-com { pointer-events: auto; }
+    td.nev-td:hover .nev-com::before { opacity: .4; }
+    td.nev-td:hover .nev-com.has::before { opacity: .85; }
   }
   .nev-th-acc { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 3px; }
   .nev-fijar { padding: 1px 7px; border: 1px solid var(--acento); border-radius: 999px; background: var(--surface);
