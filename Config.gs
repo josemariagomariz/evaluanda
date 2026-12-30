@@ -180,7 +180,9 @@ var CONFIG = {
   //      la clase cuando es solo parte del grupo (JSON [alumnoId]; vacío = todo el grupo). Aditiva.
   // v58: "rubMap" de _actividades admite varios criterios por indicador, separados por «|»
   //      en su posición (Rubricas.codsInd_). Cambia el sentido de la columna: MCP_COMPAT 2.
-  ESQUEMA_VERSION: 58,
+  // v59: columna "variante" en _planner: sesión de la que es variante (separada o duplicada
+  //      «como variante»): en su unidad cuentan como UNA sesión. Aditiva.
+  ESQUEMA_VERSION: 59,
   // Compatibilidad con la API del conector de IA (tools/mcp): súbelo (y también
   // ESQUEMA_VERSION, para que la app lo apunte en el cuaderno) con cualquier cambio
   // que una API ANTERIOR pudiera estropear al escribir: una columna que cambia de

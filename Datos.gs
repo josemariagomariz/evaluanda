@@ -73,7 +73,7 @@ var ESQUEMA = {
   // al final para que la migración no descoloque las columnas existentes.
   // 'cursoAcademico' (v37): año escolar de la sesión de clase, para separar en el
   // cuaderno único las de un curso de las de otro (vacío = general: se ve siempre).
-  _planner: ['sesionId', 'titulo', 'descripcion', 'criterios', 'asignaciones', 'creado', 'orden', 'tipo', 'unidadId', 'paginas', 'deberes', 'categoria', 'actaUrl', 'enlace', 'cursoAcademico', 'fechasPerdidas'],
+  _planner: ['sesionId', 'titulo', 'descripcion', 'criterios', 'asignaciones', 'creado', 'orden', 'tipo', 'unidadId', 'paginas', 'deberes', 'categoria', 'actaUrl', 'enlace', 'cursoAcademico', 'fechasPerdidas', 'variante'],
   // Unidades de planificación del profe (v21), por materia/área (independientes
   // de las unidades de evaluación). Una sesión puede colgar de una. 'curso' es el
   // NIVEL (p. ej. «3º EP»); 'cursoAcademico' (v37) es el AÑO escolar, para separar

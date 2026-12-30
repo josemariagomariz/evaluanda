@@ -27536,7 +27536,7 @@ var App = (function () {
   var saturadoHasta_ = 0, SATURADO_MS_ = 5 * 60 * 1000;
   function saturado_() { return Date.now() < saturadoHasta_; }
   /** Escrituras del planificador que devuelven su revisión (Planner.gs, conRevPlanner). */
-  var PLAN_CON_REV_ = { editarSesion: 1, duplicarSesion: 1, separarSesion: 1, eliminarSesion: 1, intercambiarSesiones: 1,
+  var PLAN_CON_REV_ = { editarSesion: 1, duplicarSesion: 1, separarSesion: 1, desvincularSesion: 1, eliminarSesion: 1, intercambiarSesiones: 1,
     moverSesion: 1, desplazarSesion: 1, borrarCategoriaPlan: 1, fijarFechasSesiones: 1, marcarSesionNoDada: 1,
     fusionarPlanUnidad: 1 };
   /** Las que escriben sesiones sin devolver revisión (cuentan igual para planMut_). */
@@ -33346,13 +33346,13 @@ var App = (function () {
   /** Unidad de una sesión como la pinta la Secuencia: «UD03·6» (nº de sesión en
    *  su unidad), el color de la unidad y su nombre. null si no tiene unidad. */
   function udSesion_(s, porUnidad) {
-    var u = s.unidadId && unidadPlanDe_(s.unidadId);
+    var u = s.unidadId && (s.tipo || 'clase') === 'clase' && unidadPlanDe_(s.unidadId);
     if (!u) return null;
     var i = unidadesMatCurso_(u.area || '', u.curso || '').map(function (x) { return x.unidadId; }).indexOf(u.unidadId);
     var ses = (porUnidad[u.unidadId] || []).filter(function (x) { return (x.tipo || 'clase') === 'clase'; });
     ordenarSesUnidad_(ses);
     var etq = u.numero != null && u.numero !== '' ? etqUnidad_(u.numero) : 'UD';
-    return { badge: etq + '·' + (ses.indexOf(s) + 1), color: SEQ_COLORES[Math.max(i, 0) % SEQ_COLORES.length], nombre: u.nombre };
+    return { badge: etq + '·' + numSesUnidad_(ses)[s.sesionId], color: SEQ_COLORES[Math.max(i, 0) % SEQ_COLORES.length], nombre: u.nombre };
   }
   /** Grupos y fechas que una sesión perdió al editarla (de grupos que siguen existiendo). */
   function estabaSes_(s) { return (s.fechasPerdidas || []).filter(function (p) { return clasePlannerDe_(p.evalId); }); }
@@ -34154,18 +34154,33 @@ var App = (function () {
    * temprana de cada sesión (así una recién creada en medio de un rango se coloca
    * donde le toca). Sin fecha van al final; a igualdad, por 'orden'. Reordenar
    * arrastrando recalcula las fechas, así que el orden manual y el cronológico
-   * coinciden. El nº de sesión es la posición en esta lista. Devuelve la primera
-   * fecha de cada sesión ({sesionId: iso | '9999'}).
+   * coinciden. Las variantes de una sesión (famSes_) van juntas, en el sitio de la
+   * primera. El nº de sesión lo da numSesUnidad_. Devuelve la primera fecha de cada
+   * sesión ({sesionId: iso | '9999'}).
    */
   function ordenarSesUnidad_(ses) {
-    var f1 = {}; // calculada una vez (no en cada comparación)
-    ses.forEach(function (s) { f1[s.sesionId] = primeraFecha_(s); });
+    var f1 = {}, ff = {}, fo = {}; // calculadas una vez (no en cada comparación)
+    ses.forEach(function (s) {
+      var f = f1[s.sesionId] = primeraFecha_(s), k = famSes_(s), o = s.orden || 0;
+      if (!(k in ff) || f < ff[k]) ff[k] = f;
+      if (!(k in fo) || o < fo[k]) fo[k] = o;
+    });
     ses.sort(function (a, b) {
+      var ka = famSes_(a), kb = famSes_(b);
+      if (ka !== kb) return ff[ka] !== ff[kb] ? (ff[ka] < ff[kb] ? -1 : 1) : (fo[ka] - fo[kb] || (ka < kb ? -1 : 1));
       var fa = f1[a.sesionId], fb = f1[b.sesionId];
       if (fa !== fb) return fa < fb ? -1 : 1;
       return (a.orden || 0) - (b.orden || 0);
     });
     return f1;
+  }
+  /** Familia de una sesión: ella y sus variantes (la misma sesión adaptada a otras clases). */
+  function famSes_(s) { return ((s.tipo || 'clase') === 'clase' && s.variante) || s.sesionId; }
+  /** Nº de cada sesión en su unidad (ya ordenada): las variantes comparten número. */
+  function numSesUnidad_(ses) {
+    var num = {}, porFam = {}, n = 0;
+    ses.forEach(function (s) { var k = famSes_(s); num[s.sesionId] = porFam[k] || (porFam[k] = ++n); });
+    return num;
   }
   /**
    * Criterios programados de una unidad = unión de los de sus sesiones, cada uno
@@ -34296,12 +34311,26 @@ var App = (function () {
     unidades.forEach(function (u, i) {
       var ses = (porUnidad[u.unidadId] || []).filter(function (s) { return (s.tipo || 'clase') === 'clase'; });
       ordenarSesUnidad_(ses);
-      var d = { u: u, color: SEQ_COLORES[i % SEQ_COLORES.length], total: ses.length, puestas: 0, pend: [] };
-      ses.forEach(function (s, k) {
-        info[s.sesionId] = { d: d, num: k + 1 };
-        var puesta = c && (s.asignaciones || []).some(function (a) { return a.evalId === c.id && a.fecha; });
+      // Una sesión y sus variantes son UN paso de la unidad: está puesto en el grupo si
+      // alguna lo tiene con fecha; si no, se propone solo una (la primera).
+      var num = numSesUnidad_(ses), fams = {}, orden = [];
+      ses.forEach(function (s) {
+        var k = famSes_(s);
+        if (!fams[k]) { fams[k] = []; orden.push(k); }
+        fams[k].push(s);
+      });
+      var d = { u: u, color: SEQ_COLORES[i % SEQ_COLORES.length], total: orden.length, puestas: 0, pend: [] };
+      orden.forEach(function (k) {
+        var puesta = false;
+        fams[k].forEach(function (s) {
+          info[s.sesionId] = { d: d, num: num[s.sesionId] };
+          if (c && (s.asignaciones || []).some(function (a) { return a.evalId === c.id && a.fecha; })) puesta = true;
+        });
+        // Se propone la del grupo, si ya tiene una sin fecha (su variante); si no, la primera.
+        var vivos = fams[k].filter(function (s) { return !/^tmp_/.test(s.sesionId); });
+        var cand = vivos.filter(function (s) { return c && (s.asignaciones || []).some(function (a) { return a.evalId === c.id; }); })[0] || vivos[0];
         if (puesta) d.puestas++;
-        else if (!/^tmp_/.test(s.sesionId)) d.pend.push({ s: s, num: k + 1 });
+        else if (cand) d.pend.push({ s: cand, num: num[cand.sesionId] });
       });
       uds.push(d);
     });
@@ -38465,6 +38494,31 @@ var App = (function () {
     })();
   }
 
+  /** Aviso de variante: la misma sesión de la unidad en otras clases (con «Desvincular»). */
+  function varianteHtml_(s) {
+    if (!s.sesionId || /^tmp_/.test(s.sesionId) || (s.tipo || 'clase') !== 'clase') return '';
+    var k = famSes_(s), otras = (sesionesCache || []).filter(function (x) {
+      return x !== s && x.sesionId !== s.sesionId && famSes_(x) === k && (x.unidadId || '') === (s.unidadId || '');
+    });
+    if (!otras.length) return '';
+    var cl = [];
+    otras.forEach(function (x) {
+      (x.asignaciones || []).forEach(function (a) { var e = a.evalId && clasePlannerDe_(a.evalId); if (e && cl.indexOf(e.etiqueta) < 0) cl.push(e.etiqueta); });
+    });
+    return '<p class="ses-compartida">' + svgUI('separar') + '<span>Variante de la sesión de <b>' +
+      esc(cl.length ? cl.join(', ') : 'otra clase') + '</b>: en la unidad cuentan como una.</span>' +
+      (s.variante ? '<button type="button" class="link" onclick="App.sesDesvincular(\'' + s.sesionId + '\')">Desvincular</button>' : '') + '</p>';
+  }
+  /** La sesión deja de ser variante: vuelve a contar aparte en su unidad. */
+  function sesDesvincular(id) {
+    var s = sesionDeCache_(id);
+    if (!s) return;
+    s.variante = ''; pintarPlanner(); // optimista
+    llamarConFallo_('desvincularSesion', [id], function (r) { actualizarSesionCache_(r); pintarPlanner(); },
+      function (err) { recargarSesionesTrasError_('No se pudo desvincular: ' + err); });
+    avisoOk('Ya no es variante: en la unidad cuenta como otra sesión.');
+  }
+
   /** HTML del formulario de sesión (reutilizado por el modal y el panel de PC). */
   function sesionFormHtml_(s) {
     var tipoActual = s.tipo || 'clase';
@@ -38551,7 +38605,7 @@ var App = (function () {
             'onclick="App.sesMover(this)">⇄ Mover</button>' : '') +
         '<div class="ses-card-cuerpo">' + reprogHtml_(s) +
           (compartida ? '<p class="ses-compartida">' + svgUI('enlace') + '<span>Compartida por <b>' + nComp +
-            ' clases</b>: lo que cambies cambia en todas.</span></p>' : '') +
+            ' clases</b>: lo que cambies cambia en todas.</span></p>' : '') + varianteHtml_(s) +
           '<div class="planner-asigs">' + (filas ||
             '<div class="vacio">Aún no tienes clases: añádelas en «Horario de clases».</div>') + '</div>' +
         '</div>' +
@@ -39054,7 +39108,8 @@ var App = (function () {
         unidadId: payload.unidadId, paginas: payload.paginas, deberes: payload.deberes,
         categoria: payload.categoria, actaUrl: previa ? (previa.actaUrl || '') : '',
         enlace: payload.enlace,
-        creado: previa ? previa.creado : '', orden: previa ? previa.orden : 0
+        creado: previa ? previa.creado : '', orden: previa ? previa.orden : 0,
+        variante: previa ? (previa.variante || '') : ''
       };
       // ¿Se ha quedado sin el grupo o la fecha que tenía? Se recuerda dónde
       // estaba (igual que el servidor) y se avisa con «Deshacer».
@@ -39369,11 +39424,15 @@ var App = (function () {
         return '<label class="dup-clase" style="--rc:' + (c.color || 'var(--acento)') + '"><input type="checkbox" value="' + esc(c.id) + '"' +
           (mias[c.id] ? ' checked' : '') + '>' + icoClase_(c) + '<span>' + esc(c.etiqueta) + '</span></label>';
       }).join('') + '</fieldset>' : '') +
+      // Variante: la misma sesión de la unidad adaptada a otras clases (no se les propone la original).
+      (clases.length && s && s.unidadId ? '<label class="check dup-variante"><input type="checkbox" id="dup-variante">' +
+        '<span><b>Es la misma sesión de la unidad</b>, adaptada: cuenta como una y no se propone a las clases del original.</span></label>' : '') +
       '<p class="ayuda">' + ayuda + '</p>',
       'Duplicar', function () {
-        var fecha = val('dup-fecha');
+        var fecha = val('dup-fecha'), vari = document.getElementById('dup-variante');
         var args = [id, fecha];
         if (clases.length) args.push(ocultas.concat([].map.call(document.querySelectorAll('.dup-clases input:checked'), function (i) { return i.value; })));
+        if (vari && vari.checked) args.push(true);
         botonModalCargando('Duplicando…');
         llamar('duplicarSesion', args, function (r) {
           actualizarSesionCache_(r); cerrarModal(); pintarPlanner();
@@ -40021,19 +40080,20 @@ var App = (function () {
     if (!uds.length) return;
     var evalSet = critEvaluadosSet_(), porUnidad = sesionesPorUnidad_();
     var unidades = uds.map(function (u) {
-      var ses = porUnidad[u.unidadId] || [], f1 = ordenarSesUnidad_(ses), cu = critUnidad_(ses, evalSet);
+      var ses = porUnidad[u.unidadId] || [], f1 = ordenarSesUnidad_(ses), num = numSesUnidad_(ses), cu = critUnidad_(ses, evalSet);
       var fechas = ses.map(function (s) { return f1[s.sesionId]; }).filter(function (f) { return f !== '9999'; }).sort();
-      var sub = [etqMc, ses.length + (ses.length === 1 ? ' sesión' : ' sesiones')];
+      var nSes = ses.length ? num[ses[ses.length - 1].sesionId] : 0; // las variantes cuentan una vez
+      var sub = [etqMc, nSes + (nSes === 1 ? ' sesión' : ' sesiones')];
       if (fechas.length) sub.push(fechaCorta_(fechas[0]) + (fechas.length > 1 ? ' – ' + fechaConAnio_(fechas[fechas.length - 1]) : ''));
       return { nombre: u.nombre, sub: sub.join(' · '),
         crit: cu.codes.length ? 'Criterios programados (' + cu.nEval + '/' + cu.codes.length + ' evaluados): ' +
           cu.codes.map(function (c) { return evalSet[c] ? c + ' ✓' : c; }).join(', ') : '',
-        tarjetas: ses.map(function (s, i) {
+        tarjetas: ses.map(function (s) {
           var asigs = s.asignaciones || [], clases = [];
           asigs.forEach(function (a) { var e = a.evalId && etiquetaClase_(a.evalId); if (e && clases.indexOf(e) < 0) clases.push(e); });
           var conClase = asigs.filter(function (a) { return a.evalId; })[0];
           return { color: hexColor_(conClase ? colorClase_(conClase.evalId) : '#5b5bd6'),
-            clase: ('0' + (i + 1)).slice(-2) + ' · ' + (s.titulo || 'Sin título'), titulo: clases.join(', '),
+            clase: ('0' + num[s.sesionId]).slice(-2) + ' · ' + (s.titulo || 'Sin título'), titulo: clases.join(', '),
             hora: f1[s.sesionId] !== '9999' ? fechaCorta_(f1[s.sesionId]) : '',
             desc: htmlAtexto_(s.descripcion || ''), bloques: bloquesRt_(s.descripcion || '') };
         }) };
@@ -41225,7 +41285,7 @@ var App = (function () {
     seqRellenar: seqRellenar, seqDescartar: seqDescartar, seqVacaciones: seqVacaciones, seqTecla: seqTecla,
     toggleSueltas: toggleSueltas, seqCerrarPanel: seqCerrarPanel, devolverFecha: devolverFecha, seqCrear: seqCrear, seqTitulo: seqTitulo, seqMenu: seqMenu, seqMenuUd: seqMenuUd, seqIrApilada: seqIrApilada, seqEditarTit: seqEditarTit, seqMover: seqMover, seqPrevMover: seqPrevMover, seqSinClase: seqSinClase, seqFestivo: seqFestivo, seqCaja: seqCaja, seqAplicar: seqAplicar, seqColocar: seqColocar,
     seqArrastrar: seqArrastrar, seqSobre: seqSobre, seqSoltar: seqSoltar, editarSesionDesde_: editarSesionDesde_,
-    duplicarSesionUI: duplicarSesionUI, eliminarSesionUI: eliminarSesionUI, sesSeparar: sesSeparar,
+    duplicarSesionUI: duplicarSesionUI, eliminarSesionUI: eliminarSesionUI, sesSeparar: sesSeparar, sesDesvincular: sesDesvincular,
     eliminarSesionDesdeEditor_: eliminarSesionDesdeEditor_,
     desplazarSesionUI: desplazarSesionUI, sesNoDada: sesNoDada,
     exportarPlanner: exportarPlanner, menuNuevoPlanner: menuNuevoPlanner, nuevaReunion: nuevaReunion, nuevaPlanUnidad: nuevaPlanUnidad,

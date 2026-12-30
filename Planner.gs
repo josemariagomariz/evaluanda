@@ -152,7 +152,7 @@ function revPlanner() {
 function conRevPlanner(fn, args) {
   var FN = {
     editarSesion: editarSesion, duplicarSesion: duplicarSesion, eliminarSesion: eliminarSesion,
-    separarSesion: separarSesion, intercambiarSesiones: intercambiarSesiones, moverSesion: moverSesion, desplazarSesion: desplazarSesion,
+    separarSesion: separarSesion, desvincularSesion: desvincularSesion, intercambiarSesiones: intercambiarSesiones, moverSesion: moverSesion, desplazarSesion: desplazarSesion,
     borrarCategoriaPlan: borrarCategoriaPlan, fijarFechasSesiones: fijarFechasSesiones,
     marcarSesionNoDada: marcarSesionNoDada, fusionarPlanUnidad: fusionarPlanUnidad
   };
@@ -195,12 +195,13 @@ function eliminarSesion(sesionId) {
  * las mismas clases del original programadas en esa fecha; sin ella, nace sin
  * asignaciones (para reprogramarla luego a mano). `evalIds` (opcional, solo
  * sesiones de clase): las clases de la copia, en vez de las del original (p. ej.
- * llevarla a otra clase); sin fecha, quedan asignadas sin fecha.
+ * llevarla a otra clase); sin fecha, quedan asignadas sin fecha. `comoVariante`: la
+ * copia es la misma sesión de la unidad adaptada (ver separarSesion).
  */
-function duplicarSesion(sesionId, fecha, evalIds) {
+function duplicarSesion(sesionId, fecha, evalIds, comoVariante) {
   var ss = abrirCuaderno_();
   return conLockPlanner_(function () {
-    var r = Planner.duplicar_(ss, sesionId, fecha, evalIds);
+    var r = Planner.duplicar_(ss, sesionId, fecha, evalIds, comoVariante);
     Planner.tocar_();
     return r;
   });
@@ -209,13 +210,24 @@ function duplicarSesion(sesionId, fecha, evalIds) {
 /**
  * Separa una clase de una sesión compartida por varias: esa clase pasa a tener
  * su propia sesión (mismo contenido, su fecha y su estado) y la original sigue
- * con las demás. Así se puede cambiar una sin tocar las otras. Devuelve
- * { original, nueva }.
+ * con las demás. Así se puede cambiar una sin tocar las otras. La nueva queda
+ * como VARIANTE: en la unidad cuentan como una sola sesión (no se propone a las
+ * demás clases). Devuelve { original, nueva }.
  */
 function separarSesion(sesionId, evalId) {
   var ss = abrirCuaderno_();
   return conLockPlanner_(function () {
     var r = Planner.separar_(ss, sesionId, evalId);
+    Planner.tocar_();
+    return r;
+  });
+}
+
+/** La sesión deja de ser variante de otra: vuelve a contar aparte en su unidad. */
+function desvincularSesion(sesionId) {
+  var ss = abrirCuaderno_();
+  return conLockPlanner_(function () {
+    var r = Planner.desvincular_(ss, sesionId);
     Planner.tocar_();
     return r;
   });
@@ -425,7 +437,7 @@ var Planner = (function () {
 
   function hoja_(ss) { return ss.getSheetByName(HOJAS.PLANNER); }
 
-  /** Fila cruda de _planner (16 columnas) → sesión. */
+  /** Fila cruda de _planner (17 columnas) → sesión. */
   function deFila_(f) {
     return {
       sesionId: f[0], titulo: f[1], descripcion: f[2],
@@ -433,7 +445,9 @@ var Planner = (function () {
       creado: f[5], orden: Number(f[6]) || 0, tipo: f[7] || 'clase', unidadId: f[8] || '',
       paginas: f[9] || '', deberes: f[10] || '',
       categoria: f[11] || '', actaUrl: f[12] || '', enlace: f[13] || '',
-      cursoAcademico: f[14] || '', fechasPerdidas: parse_(f[15])
+      cursoAcademico: f[14] || '', fechasPerdidas: parse_(f[15]),
+      // Variante de otra sesión (su id): la misma sesión de la unidad adaptada a otra clase.
+      variante: String(f[16] || '')
     };
   }
   /**
@@ -466,7 +480,7 @@ var Planner = (function () {
     var sh = hoja_(ss);
     if (!fila) fila = Datos.filaDeId_(sh, sesionId);
     if (fila < 0) throw new Error('Sesión no encontrada.');
-    return deFila_(sh.getRange(fila, 1, 1, 16).getValues()[0]);
+    return deFila_(sh.getRange(fila, 1, 1, 17).getValues()[0]);
   }
 
   /**
@@ -556,7 +570,8 @@ var Planner = (function () {
       id, limpio.titulo, limpio.descripcion, JSON.stringify(limpio.criterios),
       JSON.stringify(limpio.asignaciones), new Date().toISOString(), orden, limpio.tipo,
       limpio.unidadId, limpio.paginas, limpio.deberes, limpio.categoria, '', limpio.enlace,
-      cursoSesion_(limpio.tipo, cursoAcademico), perdidasNorm_(limpio.tipo, payload.fechasPerdidas)
+      cursoSesion_(limpio.tipo, cursoAcademico), perdidasNorm_(limpio.tipo, payload.fechasPerdidas),
+      limpio.tipo === 'clase' ? String(payload.variante || '').slice(0, 60) : ''
     ]));
     // Tantas sesiones por día y grupo como tramos de horario: si su día ya estaba
     // lleno, empuja las otras.
@@ -944,7 +959,7 @@ var Planner = (function () {
     tocar_();
   }
 
-  function duplicar_(ss, sesionId, fecha, evalIds) {
+  function duplicar_(ss, sesionId, fecha, evalIds, comoVariante) {
     var orig = obtener_(ss, sesionId);
     fecha = String(fecha || '').trim();
     // Con fecha: la copia hereda las MISMAS clases del original (o las de
@@ -968,7 +983,20 @@ var Planner = (function () {
         asigns = [{ evalId: '', fecha: fecha, estado: 'pendiente', hora: g.hora || '', bloquea: !!g.bloquea }];
       }
     }
-    return copia_(ss, orig, orig.titulo + ' (copia)', asigns);
+    // Como variante: la misma sesión de la unidad (sin «(copia)»), ligada a la original.
+    return comoVariante && orig.tipo === 'clase'
+      ? copia_(ss, orig, orig.titulo, asigns, null, null, raizVariante_(orig))
+      : copia_(ss, orig, orig.titulo + ' (copia)', asigns);
+  }
+  /** Id con el que se agrupan las variantes: el de la sesión de la que salen todas. */
+  function raizVariante_(s) { return s.variante || s.sesionId; }
+
+  /** Deja de ser variante (la sesión vuelve a contar aparte en su unidad). */
+  function desvincular_(ss, sesionId) {
+    var sh = hoja_(ss), fila = Datos.filaDeId_(sh, sesionId);
+    if (fila < 0) throw new Error('Sesión no encontrada.');
+    sh.getRange(fila, 17).setValue('');
+    return obtener_(ss, sesionId, fila);
   }
 
   /** Sesión nueva con el contenido de `orig` (título y asignaciones dados). */
@@ -983,14 +1011,14 @@ var Planner = (function () {
    * Sesión nueva con el contenido de `orig` (título y asignaciones dados). Las imágenes de
    * Drive se COPIAN (cada sesión, dueña de las suyas): así borrar la copia no manda a la
    * papelera las del original. `desc`: la descripción con las imágenes ya copiadas, si se
-   * preparó antes; `perdidas`: las fechas perdidas que se lleva.
+   * preparó antes; `perdidas`: las fechas perdidas que se lleva; `variante`: de qué sesión lo es.
    */
-  function copia_(ss, orig, titulo, asigns, desc, perdidas) {
+  function copia_(ss, orig, titulo, asigns, desc, perdidas, variante) {
     return crear_(ss, {
       titulo: titulo, descripcion: desc != null ? desc : Imagenes.duplicarEnHtml_(orig.descripcion),
       criterios: orig.criterios, asignaciones: asigns, tipo: orig.tipo, unidadId: orig.unidadId,
       paginas: orig.paginas, deberes: orig.deberes, categoria: orig.categoria, enlace: orig.enlace,
-      fechasPerdidas: perdidas
+      fechasPerdidas: perdidas, variante: variante
       // El acta NO se duplica: es de esa reunión concreta.
     }, Cursos.activo_());
   }
@@ -1014,7 +1042,8 @@ var Planner = (function () {
       orig.fechasPerdidas = perd.filter(function (p) { return p.evalId !== evalId; });
       sh.getRange(fila, 16).setValue(orig.fechasPerdidas.length ? JSON.stringify(orig.fechasPerdidas) : '');
     }
-    return { original: orig, nueva: copia_(ss, orig, orig.titulo, [suya], desc, suyas) };
+    // Sigue siendo la misma sesión de la unidad: la copia queda como variante.
+    return { original: orig, nueva: copia_(ss, orig, orig.titulo, [suya], desc, suyas, raizVariante_(orig)) };
   }
 
   /**
@@ -2505,7 +2534,7 @@ var Planner = (function () {
     editar_: editar_, fundir_: fundir_, rev_: rev_, tocar_: tocar_,
     reiniciarToque_: reiniciarToque_, toque_: function () { return toque_; },
     eliminar_: eliminar_, purgarClases_: purgarClases_, reponerAsigs_: reponerAsigs_,
-    duplicar_: duplicar_, separar_: separar_, mover_: mover_, intercambiar_: intercambiar_,
+    duplicar_: duplicar_, separar_: separar_, desvincular_: desvincular_, mover_: mover_, intercambiar_: intercambiar_,
     desplazar_: desplazar_, fijarFechas_: fijarFechas_,
     crearActa_: crearActa_, desvincularActa_: desvincularActa_,
     etiquetaCategoria_: etiquetaCategoria_, horaValida_: horaValida_,

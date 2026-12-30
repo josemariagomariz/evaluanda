@@ -2760,6 +2760,32 @@ console.log('\n36. Página (montarPagina_)');
   ok(/z/.test(error), 'una marca sin valor da error');
 })();
 
+// ════════════════════════════════════════════════════════════════════
+// 37. Planificador: variantes de una sesión (cuentan como una en su unidad)
+// ════════════════════════════════════════════════════════════════════
+console.log('37. Variantes de sesión (orden y número en la unidad)');
+eval(bloque(htm, 'function primeraFecha_('));
+eval(bloque(htm, 'function ordenarSesUnidad_('));
+eval(bloque(htm, 'function famSes_('));
+eval(bloque(htm, 'function numSesUnidad_('));
+(function () {
+  var A = 'eA', B = 'eB';
+  var raiz = { sesionId: 's1', orden: 1, asignaciones: [{ evalId: A, fecha: '2027-01-12' }] };
+  var otra = { sesionId: 's2', orden: 2, asignaciones: [{ evalId: A, fecha: '2027-01-13' }, { evalId: B, fecha: '2027-01-12' }] };
+  var vari = { sesionId: 's3', orden: 3, variante: 's1', asignaciones: [{ evalId: B, fecha: '2027-01-14' }] };
+  var evento = { sesionId: 's4', orden: 4, tipo: 'evento', variante: 's1', asignaciones: [] };
+  var ses = [otra, vari, raiz, evento];
+  ordenarSesUnidad_(ses);
+  ok(ses.map(function (s) { return s.sesionId; }).join() === 's1,s3,s2,s4', 'la variante va junto a su raíz (' + ses.map(function (s) { return s.sesionId; }).join() + ')');
+  var n = numSesUnidad_(ses);
+  ok(n.s1 === 1 && n.s3 === 1 && n.s2 === 2 && n.s4 === 3, 'raíz y variante comparten número; un evento no es variante');
+  var a = { sesionId: 'a', orden: 0, asignaciones: [] }, b = { sesionId: 'b', orden: 0, asignaciones: [] };
+  var av = { sesionId: 'av', orden: 0, variante: 'a', asignaciones: [] };
+  var l = [b, av, a]; ordenarSesUnidad_(l);
+  var nl = numSesUnidad_(l);
+  ok(nl.a === nl.av && nl.b !== nl.a && Math.max(nl.a, nl.b) === 2, 'empate de fecha y orden: las familias no se mezclan');
+})();
+
 if (fallos) {
   console.error('✗ ' + fallos + ' de ' + pruebas + ' comprobaciones han fallado.');
   process.exit(1);
